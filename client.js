@@ -1,653 +1,831 @@
 
-const $=s=>document.querySelector(s);
-const token=()=>localStorage.getItem('vyroToken');
+const $ = s => document.querySelector(s);
+const token = () => localStorage.getItem('vyroToken');
 
-let me=null,mode='login',socket=null,feedCache=[];
-let globalSeen=new Set();
+let me = null;
+let socket = null;
+let feedCache = [];
+let globalSeen = new Set();
+let storiesCache = [];
+let notificationCache = [];
+let currentView = 'home';
 
-const api=async(url,opts={})=>{
-  opts.headers={
-    ...(opts.headers||{}),
-    Authorization:'Bearer '+token(),
-    ...(opts.body instanceof FormData?{}:{'Content-Type':'application/json'})
+const api = async (url, opts = {}) => {
+  const headers = {
+    ...(opts.headers || {}),
+    Authorization: 'Bearer ' + token()
   };
-  const r=await fetch(url,opts);
-  const d=await r.json();
-  if(!r.ok)throw Error(d.error||'Xatolik');
-  return d;
+
+  if (!(opts.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(url, { ...opts, headers });
+  const data = await response.json();
+
+  if (!response.ok) throw Error(data.error || 'Xatolik yuz berdi');
+  return data;
 };
 
-const img=u=>u||'/logo.png';
-
-const esc=s=>String(s??'').replace(/[&<>'"]/g,c=>({
-  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
 }[c]));
 
-window.addEventListener('load',()=>{
-  setTimeout(()=>{
-    $('#loader')?.classList.add('done');
-    setTimeout(()=>$('#loader')?.remove(),400);
-    boot();
-  },500);
+const avatar = user => esc(user?.avatar || '/logo.png');
+const username = user => esc(user?.username || 'user');
+const displayName = user => esc(user?.displayName || user?.username || 'User');
+
+const time = date => new Date(date).toLocaleTimeString('uz-UZ', {
+  hour: '2-digit',
+  minute: '2-digit'
 });
 
-async function boot(){
-  if(!token())return showAuth();
+function toast(message) {
+  let el = $('#rvToast');
 
-  try{
-    me=await api('/api/me');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'rvToast';
+    el.style.cssText = `
+      position:fixed;bottom:25px;left:50%;transform:translateX(-50%);
+      z-index:9999;background:#25213a;border:1px solid #8064c7;
+      color:white;padding:13px 20px;border-radius:13px;
+      box-shadow:0 10px 35px #0009;font-size:13px;
+    `;
+    document.body.append(el);
+  }
+
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.hidden = true, 2600);
+}
+
+function addExtraNavigation() {
+  const sidebar = $('.sidebar');
+  if (!sidebar) return;
+
+  if (!$('[data-view="reels"]')) {
+    const btn = document.createElement('button');
+    btn.className = 'nav';
+    btn.dataset.view = 'reels';
+    btn.innerHTML = '<span class="nav-symbol">▶</span><span>Reels</span>';
+    sidebar.append(btn);
+  }
+
+  if (!$('[data-view="notifications"]')) {
+    const btn = document.createElement('button');
+    btn.className = 'nav';
+    btn.dataset.view = 'notifications';
+    btn.innerHTML = `
+      <span class="nav-symbol">♧</span>
+      <span>Bildirishnomalar</span>
+      <b id="notificationBadge" hidden></b>
+    `;
+    sidebar.append(btn);
+  }
+
+  if (!$('.telegram-nav')) {
+    const link = document.createElement('a');
+    link.className = 'nav telegram-nav';
+    link.href = 'https://t.me/rovagram_uz';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.innerHTML = '<span class="nav-symbol">✈</span><span>Telegram</span>';
+    sidebar.append(link);
+  }
+
+  if (!$('#createPostNav')) {
+    const btn = document.createElement('button');
+    btn.id = 'createPostNav';
+    btn.className = 'nav';
+    btn.innerHTML = '<span class="nav-symbol">＋</span><span>Post joylash</span>';
+    btn.onclick = createPost;
+    sidebar.append(btn);
+  }
+}
+
+function setTitle(title) {
+  if ($('#pageTitle')) $('#pageTitle').textContent = title;
+}
+
+function setActive(view) {
+  document.querySelectorAll('.nav[data-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
+}
+
+function showAuth() {
+  $('#loader')?.classList.add('done');
+  if ($('#auth')) $('#auth').hidden = false;
+  if ($('#app')) $('#app').hidden = true;
+
+  const form = $('#authForm');
+  if (!form || form.dataset.bound) return;
+  form.dataset.bound = '1';
+
+  let mode = 'login';
+
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    btn.onclick = () => {
+      mode = btn.dataset.tab;
+      document.querySelectorAll('[data-tab]').forEach(b =>
+        b.classList.toggle('active', b === btn)
+      );
+      form.querySelector('button').textContent =
+        mode === 'login' ? 'Davom etish' : 'Hisob yaratish';
+    };
+  });
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const username = form.username.value.trim();
+    const password = form.password.value;
+    const error = $('#authError');
+
+    if (error) error.textContent = '';
+
+    try {
+      const result = await fetch('/api/' + mode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await result.json();
+      if (!result.ok) throw Error(data.error || 'Xatolik');
+
+      localStorage.setItem('vyroToken', data.token);
+      location.reload();
+    } catch (err) {
+      if (error) error.textContent = err.message;
+    }
+  };
+}
+
+function showApp() {
+  $('#loader')?.classList.add('done');
+  if ($('#auth')) $('#auth').hidden = true;
+  if ($('#app')) $('#app').hidden = false;
+
+  if ($('#myAvatar')) $('#myAvatar').src = avatar(me);
+  if ($('#myName')) $('#myName').textContent = me.displayName || me.username;
+
+  $('#topProfile')?.addEventListener('click', myProfileView);
+
+  addExtraNavigation();
+
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.onclick = () => openView(btn.dataset.view);
+  });
+
+  const savedTheme = localStorage.getItem('rovagramTheme');
+  if (savedTheme === 'light') document.body.classList.add('light');
+
+  openView('home');
+}
+
+async function boot() {
+  if (!token()) return showAuth();
+
+  try {
+    me = await api('/api/me');
     showApp();
-    socket=io();
 
-    socket.on('connect',()=>{
-      socket.emit('auth',token(),r=>{
-        if(!r?.ok){
+    socket = io();
+
+    socket.on('connect', () => {
+      socket.emit('auth', token(), result => {
+        if (!result?.ok) {
+          toast('Sessiya tugagan. Qayta kiring.');
           localStorage.removeItem('vyroToken');
-          location.href='/';
+          setTimeout(() => location.reload(), 1000);
         }
       });
     });
 
-    home();
-  }catch{
+    socket.on('presence', data => {
+      document.querySelectorAll(`[data-user-online="${data.id}"]`).forEach(el => {
+        el.classList.toggle('is-online', !!data.online);
+        el.title = data.online ? 'Online' : 'Offline';
+      });
+
+      if (currentView === 'chats') chats();
+    });
+
+    socket.on('notification', item => {
+      notificationCache.unshift(item);
+      updateNotificationBadge();
+      toast(item.text || 'Yangi bildirishnoma');
+
+      if (currentView === 'notifications') notifications();
+    });
+
+    socket.on('private-message', message => {
+      if (currentView === 'chats') chats();
+    });
+
+    socket.on('global-message', message => {
+      if (currentView === 'global') addGlobal(message);
+    });
+
+    await loadNotificationCount();
+  } catch (e) {
     localStorage.removeItem('vyroToken');
     showAuth();
   }
 }
 
-function showAuth(){
-  $('#auth').hidden=false;
-  $('#app').hidden=true;
+async function openView(view) {
+  currentView = view;
+  setActive(view);
 
-  document.querySelectorAll('[data-tab]').forEach(b=>{
-    b.onclick=()=>{
-      mode=b.dataset.tab;
-      document.querySelectorAll('[data-tab]').forEach(x=>{
-        x.classList.toggle('active',x===b);
-      });
-    };
-  });
+  const viewEl = $('#view');
+  if (!viewEl) return;
 
-  $('#authForm').onsubmit=async e=>{
-    e.preventDefault();
-    const f=new FormData(e.target);
-    $('#authError').textContent='';
+  viewEl.innerHTML = '<div class="empty">Yuklanmoqda...</div>';
 
-    try{
-      const r=await fetch('/api/'+mode,{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          username:f.get('username'),
-          password:f.get('password')
-        })
-      });
-
-      const d=await r.json();
-      if(!r.ok)throw Error(d.error);
-
-      localStorage.setItem('vyroToken',d.token);
-      location.href='/';
-    }catch(x){
-      $('#authError').textContent=x.message;
-    }
+  const titles = {
+    home: 'Bosh sahifa',
+    search: 'Qidiruv',
+    chats: 'Chatlar',
+    global: 'Global chat',
+    profile: 'Profil',
+    reels: 'ROVAGRAM Reels',
+    notifications: 'Bildirishnomalar'
   };
-}
 
-function showApp(){
-  $('#auth').hidden=true;
-  $('#app').hidden=false;
+  setTitle(titles[view] || 'ROVAGRAM');
 
-  $('#myName').textContent='@'+me.username;
-  $('#myAvatar').src=img(me.avatar);
-
-  document.querySelectorAll('[data-view]').forEach(b=>{
-    b.onclick=()=>{
-      document.querySelectorAll('[data-view]').forEach(x=>{
-        x.classList.toggle('active',x===b);
-      });
-
-      ({
-        home,
-        search:people,
-        chats,
-        global:globalChat,
-        profile:myProfileView
-      })[b.dataset.view]();
-    };
-  });
-
-  $('#topProfile').onclick=myProfileView;
-
-  const saved=localStorage.getItem('rovagramTheme');
-  if(saved==='light')document.body.classList.add('light');
-
-  // POST JOYLASH TUGMASI
-  if(!$('#createPostNav')){
-    const createBtn=document.createElement('button');
-    createBtn.className='nav';
-    createBtn.id='createPostNav';
-    createBtn.innerHTML='<span class="nav-symbol">＋</span><span>Post joylash</span>';
-    createBtn.onclick=()=>{
-      document.querySelectorAll('[data-view]').forEach(x=>x.classList.remove('active'));
-      createPost();
-    };
-
-    $('.sidebar').appendChild(createBtn);
+  try {
+    if (view === 'home') await home();
+    else if (view === 'search') people();
+    else if (view === 'chats') await chats();
+    else if (view === 'global') await globalChat();
+    else if (view === 'profile') myProfileView();
+    else if (view === 'reels') await reels();
+    else if (view === 'notifications') await notifications();
+  } catch (e) {
+    viewEl.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
   }
 }
 
-function title(t){
-  $('#pageTitle').textContent=t;
-}
+// HOME AND STORIES
 
-// ================= HOME =================
+async function home() {
+  const view = $('#view');
 
-function home(){
-  title('Bosh sahifa');
-
-  $('#view').innerHTML=`
+  view.innerHTML = `
     <div class="stories-wrap">
-      <div class="stories" id="stories"></div>
-      <button class="small-btn story-add" id="addStory">＋ Story</button>
+      <div class="stories" id="stories">
+        <div class="empty">Stories yuklanmoqda...</div>
+      </div>
     </div>
-    <div id="storyViewer" class="story-viewer" hidden></div>
     <div class="feed" id="feed">
       <div class="empty">Postlar yuklanmoqda...</div>
     </div>
   `;
 
-  loadStories();
-  loadFeed();
-  $('#addStory').onclick=addStory;
+  await Promise.all([loadStories(), loadFeed()]);
 }
 
-async function loadStories(){
-  try{
-    const list=await api('/api/stories');
-    const own={id:'own',user:me,own:true};
+async function loadStories() {
+  const stories = await api('/api/stories');
+  storiesCache = stories;
 
-    $('#stories').innerHTML=[own,...list].map(s=>`
-      <button class="story" data-story="${s.id}" data-own="${s.own?'1':'0'}">
+  const el = $('#stories');
+  if (!el) return;
+
+  el.innerHTML = `
+    <button class="story" onclick="addStory()">
+      <span class="story-ring"><img src="${avatar(me)}"></span>
+      <small>＋ Story</small>
+    </button>
+    ${stories.map(s => `
+      <button class="story" onclick="viewStory('${s.id}')">
         <span class="story-ring">
-          <img src="${esc(img(s.user.avatar))}">
+          <img src="${avatar(s.user)}">
         </span>
-        <small>${s.own?'Story qo‘shish':esc(s.user.username)}</small>
+        <small>${username(s.user)}</small>
       </button>
-    `).join('');
-
-    $('#stories').querySelectorAll('[data-story]').forEach(b=>{
-      b.onclick=()=>b.dataset.own==='1'
-        ?addStory()
-        :viewStory(list.find(x=>x.id===b.dataset.story));
-    });
-  }catch{}
+    `).join('')}
+  `;
 }
 
-async function addStory(){
-  const f=document.createElement('input');
-  f.type='file';
-  f.accept='image/*,video/*';
+async function addStory() {
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = 'image/*,video/*';
 
-  f.onchange=async()=>{
-    const file=f.files[0];
-    if(!file)return;
+  file.onchange = async () => {
+    const selected = file.files[0];
+    if (!selected) return;
 
-    try{
-      const fd=new FormData();
-      fd.append('media',file);
+    try {
+      const data = new FormData();
+      data.append('media', selected);
 
-      const up=await api('/api/upload',{
-        method:'POST',
-        body:fd
+      const uploaded = await api('/api/upload', {
+        method: 'POST',
+        body: data
       });
 
-      await api('/api/stories',{
-        method:'POST',
-        body:JSON.stringify({
-          url:up.url,
-          type:up.mimetype.startsWith('video')?'video':'image'
+      await api('/api/stories', {
+        method: 'POST',
+        body: JSON.stringify({
+          url: uploaded.url,
+          type: selected.type.startsWith('video/') ? 'video' : 'image'
         })
       });
 
-      loadStories();
-    }catch(e){
-      alert(e.message);
+      toast('Story joylandi!');
+      await loadStories();
+    } catch (e) {
+      toast(e.message);
     }
   };
 
-  f.click();
+  file.click();
 }
 
-function viewStory(s){
-  if(!s)return;
+function viewStory(id) {
+  const story = storiesCache.find(s => s.id === id);
+  if (!story) return;
 
-  const v=$('#storyViewer');
-  v.hidden=false;
+  const media = story.type === 'video'
+    ? `<video src="${esc(story.url)}" controls autoplay></video>`
+    : `<img src="${esc(story.url)}">`;
 
-  v.innerHTML=`
-    <div class="story-back" data-close></div>
-    <section class="story-box">
-      <button class="modal-close" data-close>×</button>
+  const modal = document.createElement('div');
+  modal.className = 'story-viewer';
+  modal.innerHTML = `
+    <div class="story-back"></div>
+    <div class="story-box">
       <div class="story-user">
-        <img src="${esc(img(s.user.avatar))}">
-        <b>@${esc(s.user.username)}</b>
+        <img src="${avatar(story.user)}">
+        <b>${username(story.user)}</b>
+        <button class="modal-close">×</button>
       </div>
-      ${s.type==='video'
-        ?`<video src="${esc(s.url)}" autoplay controls></video>`
-        :`<img src="${esc(s.url)}">`}
-      <small>24 soatlik story</small>
-    </section>
+      ${media}
+      <small>${time(story.createdAt)}</small>
+    </div>
   `;
 
-  v.querySelectorAll('[data-close]').forEach(x=>{
-    x.onclick=()=>v.hidden=true;
-  });
+  document.body.append(modal);
+  modal.querySelector('.story-back').onclick = () => modal.remove();
+  modal.querySelector('.modal-close').onclick = () => modal.remove();
 }
 
-// ================= FEED =================
+// FEED
 
-async function loadFeed(){
-  try{
-    feedCache=await api('/api/feed');
+async function loadFeed() {
+  feedCache = await api('/api/feed');
+  renderFeed();
+}
 
-    const f=$('#feed');
-    if(!f)return;
+function renderFeed() {
+  const el = $('#feed');
+  if (!el) return;
 
-    f.innerHTML=feedCache.map(postHTML).join('')||
-      '<div class="empty panel">Hozircha postlar yo‘q. Post joylang!</div>';
-
-    f.querySelectorAll('[data-like]').forEach(b=>{
-      b.onclick=async()=>{
-        await api('/api/posts/'+b.dataset.like+'/like',{method:'POST'});
-        loadFeed();
-      };
-    });
-
-    f.querySelectorAll('[data-comment]').forEach(b=>{
-      b.onclick=()=>commentPost(b.dataset.comment);
-    });
-
-    f.querySelectorAll('[data-share]').forEach(b=>{
-      b.onclick=()=>sharePost(b.dataset.share);
-    });
-
-    f.querySelectorAll('[data-user]').forEach(b=>{
-      b.onclick=()=>location.href='/profile.html?id='+b.dataset.user;
-    });
-  }catch(e){
-    if($('#feed'))$('#feed').innerHTML=`<div class="empty">${esc(e.message)}</div>`;
+  if (!feedCache.length) {
+    el.innerHTML = '<div class="empty">Hali postlar yo‘q. Birinchi postni joylang!</div>';
+    return;
   }
+
+  el.innerHTML = feedCache.map(postHTML).join('');
 }
 
-function postHTML(p){
-  const media=p.type==='video'
-    ?`<video class="feed-media" src="${esc(p.url)}" controls playsinline></video>`
-    :`<img class="feed-media" src="${esc(p.url)}" loading="lazy">`;
+function postHTML(post) {
+  const media = post.type === 'video'
+    ? `<video class="feed-media" src="${esc(post.url)}" controls playsinline></video>`
+    : `<img class="feed-media" src="${esc(post.url)}" loading="lazy">`;
+
+  const liked = (post.likes || []).includes(me.id);
 
   return `
-    <article class="feed-card panel">
-      <button class="feed-author" data-user="${p.user.id}">
-        <img src="${esc(img(p.user.avatar))}">
+    <article class="post-card feed-card">
+      <button class="feed-author" onclick="openProfile('${post.userId}')">
+        <img src="${avatar(post.user)}">
         <span>
-          <b>${esc(p.user.displayName||p.user.username)}</b>
-          <small>@${esc(p.user.username)}</small>
+          <b>${displayName(post.user)}</b>
+          <small>@${username(post.user)}</small>
         </span>
       </button>
       ${media}
-      <p class="caption">${esc(p.caption||'')}</p>
+      ${post.caption ? `<p class="caption">${esc(post.caption)}</p>` : ''}
       <div class="feed-actions">
-        <button class="small-btn" data-like="${p.id}">♥ ${p.likes.length}</button>
-        <button class="small-btn" data-comment="${p.id}">Comment · ${p.comments.length}</button>
-        <button class="small-btn" data-share="${p.id}">↗ Uzatish</button>
+        <button class="small-btn" onclick="likePost('${post.id}')">
+          ${liked ? '♥' : '♡'} ${post.likes?.length || 0}
+        </button>
+        <button class="small-btn" onclick="commentPost('${post.id}')">
+          ◌ Izoh ${post.comments?.length || 0}
+        </button>
+        <button class="small-btn" onclick="sharePost('${post.id}')">↗ Ulashish</button>
       </div>
     </article>
   `;
 }
 
-async function commentPost(id){
-  const text=prompt('Izoh:');
-  if(!text?.trim())return;
+async function likePost(id) {
+  try {
+    await api('/api/posts/' + id + '/like', { method: 'POST' });
+    await loadFeed();
+  } catch (e) {
+    toast(e.message);
+  }
+}
 
-  try{
-    await api('/api/posts/'+id+'/comments',{
-      method:'POST',
-      body:JSON.stringify({text})
+async function commentPost(id) {
+  const text = prompt('Izohingizni yozing:');
+  if (!text?.trim()) return;
+
+  try {
+    await api('/api/posts/' + id + '/comments', {
+      method: 'POST',
+      body: JSON.stringify({ text })
     });
-    loadFeed();
-  }catch(e){
-    alert(e.message);
+
+    toast('Izoh yuborildi!');
+    await loadFeed();
+  } catch (e) {
+    toast(e.message);
   }
 }
 
-async function sharePost(id){
-  try{
-    const users=await api('/api/users');
-    const names=users.map(u=>'@'+u.username).join(', ');
-    const who=prompt('Postni qaysi nikga yuboramiz?\n'+names);
-    if(!who)return;
+// CREATE POST
 
-    const u=users.find(x=>x.username.toLowerCase()===who.replace(/^@/,'').toLowerCase());
-
-    if(!u){
-      alert('Nik topilmadi');
-      return;
-    }
-
-    location.href='/chat.html?with='+u.id+'&share='+id;
-  }catch(e){
-    alert(e.message);
-  }
-}
-
-// ================= CREATE POST =================
-
-function createPost(){
-  title('Post joylash');
-
-  $('#view').innerHTML=`
-    <div class="panel" style="max-width:550px;margin:auto;padding:22px;border-radius:22px">
-      <h2 style="margin-top:0">＋ Yangi post</h2>
-
-      <input id="postMedia" type="file" accept="image/*,video/*" style="width:100%">
-
-      <div id="postPreview" style="margin-top:15px"></div>
-
-      <textarea id="postCaption" maxlength="500"
-        placeholder="Nimalar bilan bo‘lishmoqchisiz?"
-        style="width:100%;min-height:120px;margin-top:16px;padding:14px;border-radius:15px;resize:vertical"></textarea>
-
+async function createPost() {
+  const modal = document.createElement('div');
+  modal.className = 'post-modal';
+  modal.innerHTML = `
+    <div class="modal-backdrop"></div>
+    <div class="post-dialog" style="display:block;width:min(500px,95vw);padding:25px">
+      <button class="modal-close">×</button>
+      <h2>Yangi post</h2>
+      <p class="muted">Rasm yoki video joylang</p>
+      <input id="newPostFile" type="file" accept="image/*,video/*">
+      <div id="newPostPreview" style="margin:15px 0"></div>
+      <textarea id="newPostCaption" placeholder="Post haqida..." rows="4"
+        style="width:100%;padding:13px;background:#090b14;color:white;border:1px solid var(--line);border-radius:12px"></textarea>
       <button class="primary" id="publishPost" style="width:100%;margin-top:15px">
         Postni joylash
       </button>
-
-      <p id="postStatus"></p>
     </div>
   `;
 
-  const media=$('#postMedia');
-  const preview=$('#postPreview');
-  const publish=$('#publishPost');
-  const status=$('#postStatus');
+  document.body.append(modal);
 
-  media.onchange=()=>{
-    const file=media.files[0];
-    if(!file)return;
+  const close = () => modal.remove();
+  modal.querySelector('.modal-backdrop').onclick = close;
+  modal.querySelector('.modal-close').onclick = close;
 
-    const url=URL.createObjectURL(file);
-    preview.innerHTML='';
+  const input = $('#newPostFile');
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
 
-    if(file.type.startsWith('video/')){
-      const video=document.createElement('video');
-      video.src=url;
-      video.controls=true;
-      video.style.cssText='width:100%;max-height:400px;border-radius:15px';
-      preview.appendChild(video);
-    }else{
-      const image=document.createElement('img');
-      image.src=url;
-      image.style.cssText='width:100%;max-height:400px;object-fit:contain;border-radius:15px';
-      preview.appendChild(image);
-    }
+    const url = URL.createObjectURL(file);
+    $('#newPostPreview').innerHTML = file.type.startsWith('video/')
+      ? `<video src="${url}" controls style="width:100%;max-height:250px"></video>`
+      : `<img src="${url}" style="width:100%;max-height:250px;object-fit:contain">`;
   };
 
-  publish.onclick=async()=>{
-    const file=media.files[0];
+  $('#publishPost').onclick = async () => {
+    const file = input.files[0];
+    if (!file) return toast('Avval rasm yoki video tanlang.');
 
-    if(!file){
-      status.textContent='Rasm yoki video tanlang';
-      return;
-    }
+    const button = $('#publishPost');
+    button.disabled = true;
+    button.textContent = 'Yuklanmoqda...';
 
-    publish.disabled=true;
-    status.textContent='Yuklanmoqda...';
+    try {
+      const form = new FormData();
+      form.append('media', file);
 
-    try{
-      const fd=new FormData();
-      fd.append('media',file);
-
-      const up=await api('/api/upload',{
-        method:'POST',
-        body:fd
+      const uploaded = await api('/api/upload', {
+        method: 'POST',
+        body: form
       });
 
-      await api('/api/posts',{
-        method:'POST',
-        body:JSON.stringify({
-          url:up.url,
-          caption:$('#postCaption').value,
-          type:up.mimetype.startsWith('video/')?'video':'image'
+      await api('/api/posts', {
+        method: 'POST',
+        body: JSON.stringify({
+          url: uploaded.url,
+          caption: $('#newPostCaption').value,
+          type: file.type.startsWith('video/') ? 'video' : 'image'
         })
       });
 
-      status.textContent='Post muvaffaqiyatli joylandi!';
-
-      document.querySelectorAll('[data-view]').forEach(b=>{
-        b.classList.toggle('active',b.dataset.view==='home');
-      });
-
-      home();
-    }catch(e){
-      status.textContent=e.message;
-    }finally{
-      publish.disabled=false;
+      close();
+      toast('Post muvaffaqiyatli joylandi!');
+      openView('home');
+    } catch (e) {
+      button.disabled = false;
+      button.textContent = 'Postni joylash';
+      toast(e.message);
     }
   };
 }
 
-// ================= SEARCH =================
+// SEARCH PEOPLE
 
-function search(){
-  people();
-}
-
-function people(){
-  title('Qidiruv');
-
-  $('#view').innerHTML=`
-    <input class="search" id="searchUsers" placeholder="Nik yoki ism qidirish...">
-    <div class="grid" id="peopleGrid" style="margin-top:18px"></div>
+function people() {
+  $('#view').innerHTML = `
+    <input class="search" id="peopleSearch" placeholder="Nickname yoki ism qidiring...">
+    <div class="grid" id="peopleResults" style="margin-top:20px"></div>
   `;
 
-  loadUsers();
-  $('#searchUsers').oninput=e=>loadUsers(e.target.value);
-}
+  const input = $('#peopleSearch');
+  let timer;
 
-async function loadUsers(q=''){
-  try{
-    const users=await api('/api/users?q='+encodeURIComponent(q));
-
-    $('#peopleGrid').innerHTML=users.map(u=>`
-      <article class="user-card">
-        <img class="avatar" src="${esc(img(u.avatar))}">
-        <div class="meta">
-          <b>${esc(u.displayName)}</b>
-          <span class="muted">@${esc(u.username)}</span>
+  const search = async () => {
+    try {
+      const users = await api('/api/users?q=' + encodeURIComponent(input.value));
+      $('#peopleResults').innerHTML = users.map(user => `
+        <div class="user-card">
+          <img class="avatar" src="${avatar(user)}">
+          <div class="meta">
+            <b>${displayName(user)}</b>
+            <div class="muted">@${username(user)}</div>
+            <div class="muted">${user.online ? '● Online' : 'Offline'}</div>
+          </div>
+          <button class="small-btn" onclick="openProfile('${user.id}')">Ko‘rish</button>
         </div>
-        <button class="small-btn" onclick="location.href='/profile.html?id=${u.id}'">Profil</button>
-      </article>
-    `).join('')||'<div class="empty">Foydalanuvchi topilmadi</div>';
-  }catch(e){
-    $('#peopleGrid').textContent=e.message;
-  }
+      `).join('') || '<div class="empty">Foydalanuvchi topilmadi.</div>';
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+
+  input.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(search, 250);
+  };
+
+  search();
 }
 
-// ================= CHATS =================
+// CHATS
 
-async function chats(){
-  title('Chatlar');
+async function chats() {
+  const list = await api('/api/chats');
 
-  $('#view').innerHTML=`
-    <div id="chatList" class="chat-list">
-      <div class="empty">Chatlar yuklanmoqda...</div>
+  $('#view').innerHTML = `
+    <div class="chat-list">
+      ${list.map(user => `
+        <a class="chat-item" href="/chat.html?with=${encodeURIComponent(user.id)}">
+          <div style="position:relative">
+            <img src="${avatar(user)}">
+            <i data-user-online="${user.id}"
+              class="${user.online ? 'is-online' : ''}"
+              style="position:absolute;right:0;bottom:2px;width:12px;height:12px;border-radius:50%;background:${user.online ? '#35d68a' : '#777'};border:2px solid #111321"></i>
+          </div>
+          <span style="flex:1">
+            <b>${displayName(user)}</b>
+            <small>@${username(user)}</small>
+            <p>${esc(user.lastMessage?.text || (user.lastMessage?.postId ? '📷 Post' : user.lastMessage?.audioUrl ? '🎤 Ovozli xabar' : 'Xabar'))}</p>
+          </span>
+          ${user.unread ? `<b style="background:#895cff;border-radius:20px;padding:5px 9px">${user.unread}</b>` : ''}
+        </a>
+      `).join('') || '<div class="empty">Hozircha chatlar yo‘q. Qidiruvdan odam toping.</div>'}
     </div>
   `;
-
-  try{
-    const list=await api('/api/chats');
-
-    $('#chatList').innerHTML=list.map(x=>`
-      <a class="chat-item" href="/chat.html?with=${x.user.id}">
-        <img src="${esc(img(x.user.avatar))}">
-        <span>
-          <b>${esc(x.user.displayName)}</b>
-          <small>@${esc(x.user.username)}</small>
-          <p>${esc(x.last?.text||'')}</p>
-        </span>
-      </a>
-    `).join('')||'<div class="empty">Hali shaxsiy chat yo‘q</div>';
-  }catch(e){
-    $('#chatList').textContent=e.message;
-  }
 }
 
-// ================= GLOBAL CHAT =================
+// GLOBAL CHAT
 
-function globalChat(){
-  title('Global chat');
+async function globalChat() {
+  const messages = await api('/api/global');
 
-  globalSeen=new Set();
-
-  $('#view').innerHTML=`
-    <div class="chat-shell" style="display:flex;flex-direction:column;height:calc(100dvh - 150px);min-height:400px">
-      <div class="chat-head">ROVAGRAM Global</div>
-      <div id="globalStatus" class="muted" style="padding:8px 14px">Ulanmoqda...</div>
-      <div class="messages" id="globalMessages" style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:16px"></div>
-      <form class="composer" id="globalForm">
-        <input id="globalInput" placeholder="Global chatga yozing..." maxlength="2000" autocomplete="off">
-        <button class="primary" id="globalSend">➤</button>
+  globalSeen = new Set();
+  $('#view').innerHTML = `
+    <div class="panel" style="max-width:800px;margin:auto">
+      <h3>◎ Global chat</h3>
+      <div id="globalMessages" style="height:55vh;overflow:auto;display:flex;flex-direction:column;gap:12px;margin:15px 0"></div>
+      <form id="globalForm" class="composer">
+        <input id="globalInput" placeholder="Hammaga xabar yozing..." autocomplete="off">
+        <button class="primary">Yuborish</button>
       </form>
     </div>
   `;
 
-  const status=$('#globalStatus');
-  const send=$('#globalSend');
-  const box=$('#globalMessages');
+  messages.forEach(addGlobal);
 
-  if(!socket)return;
-
-  socket.off('global-message',addGlobal);
-  socket.on('global-message',addGlobal);
-
-  socket.off('connect',globalConnected);
-  socket.on('connect',globalConnected);
-
-  function globalConnected(){
-    socket.emit('auth',token(),r=>{
-      if(r?.ok){
-        status.textContent='● Online';
-        send.disabled=false;
-      }else{
-        status.textContent='Qayta login qiling';
-        send.disabled=true;
-      }
-    });
-  }
-
-  if(socket.connected)globalConnected();
-
-  api('/api/global').then(ms=>{
-    box.innerHTML='';
-    globalSeen.clear();
-    ms.forEach(addGlobal);
-  }).catch(e=>status.textContent=e.message);
-
-  $('#globalForm').onsubmit=e=>{
+  $('#globalForm').onsubmit = e => {
     e.preventDefault();
+    const text = $('#globalInput').value.trim();
+    if (!text) return;
 
-    const input=$('#globalInput');
-    const value=input.value.trim();
-    if(!value)return;
-
-    send.disabled=true;
-
-    socket.emit('global-message',value,r=>{
-      send.disabled=false;
-
-      if(r?.ok){
-        input.value='';
-        input.focus();
-      }else{
-        status.textContent=r?.error||'Xatolik';
-      }
-    });
+    socket?.emit('global-message', { text });
+    $('#globalInput').value = '';
   };
 }
 
-function addGlobal(m){
-  const box=$('#globalMessages');
-  if(!box||!m.user)return;
+function addGlobal(message) {
+  if (globalSeen.has(message.id)) return;
+  globalSeen.add(message.id);
 
-  if(m.id&&globalSeen.has(m.id))return;
-  if(m.id)globalSeen.add(m.id);
+  const list = $('#globalMessages');
+  if (!list) return;
 
-  const mine=m.user.id===me.id;
-  const row=document.createElement('div');
+  const mine = message.userId === me.id;
+  const row = document.createElement('div');
 
-  row.className='global-row';
-  row.style.cssText=`
-    display:flex;
-    align-items:flex-end;
-    gap:9px;
-    max-width:100%;
-    ${mine?'justify-content:flex-end;':'justify-content:flex-start;'}
+  row.style.cssText = `
+    display:flex;gap:9px;align-items:flex-start;
+    align-self:${mine ? 'flex-end' : 'flex-start'};
+    max-width:90%;
   `;
 
-  const profile='/profile.html?id='+encodeURIComponent(m.user.id);
-
-  const avatar=document.createElement('a');
-  avatar.href=profile;
-  avatar.style.cssText='flex-shrink:0;text-decoration:none';
-
-  if(m.user.avatar){
-    const im=document.createElement('img');
-    im.src=m.user.avatar;
-    im.style.cssText='width:38px;height:38px;border-radius:50%;object-fit:cover';
-    avatar.appendChild(im);
-  }else{
-    const fallback=document.createElement('div');
-    fallback.textContent=(m.user.displayName||m.user.username||'?').charAt(0).toUpperCase();
-    fallback.style.cssText='width:38px;height:38px;border-radius:50%;background:#292438;color:#c4b5fd;display:flex;align-items:center;justify-content:center;font-weight:bold';
-    avatar.appendChild(fallback);
-  }
-
-  const content=document.createElement('div');
-  content.style.cssText='max-width:min(75%,450px);min-width:0';
-
-  const name=document.createElement('a');
-  name.href=profile;
-  name.textContent=(m.user.displayName||m.user.username)+' (@'+m.user.username+')';
-  name.style.cssText='display:block;font-size:12px;color:#b9a0ff;text-decoration:none;margin:0 4px 5px';
-
-  const bubble=document.createElement('div');
-  bubble.textContent=m.text;
-  bubble.style.cssText=`
-    padding:12px 15px;
-    border-radius:18px;
-    word-break:break-word;
-    white-space:pre-wrap;
-    color:inherit;
-    background:${mine?'#7449bd':'var(--panel,#20202b)'};
+  row.innerHTML = `
+    ${!mine ? `<img src="${avatar(message)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover">` : ''}
+    <div class="bubble ${mine ? 'mine' : ''}">
+      ${!mine ? `<button class="global-name" onclick="openProfile('${message.userId}')">@${username(message)}</button>` : ''}
+      <div>${esc(message.text)}</div>
+      <small>${time(message.createdAt)}</small>
+    </div>
   `;
 
-  const time=document.createElement('small');
-  time.textContent=new Date(m.createdAt).toLocaleTimeString('uz-UZ',{hour:'2-digit',minute:'2-digit'});
-  time.style.cssText='display:block;opacity:.6;font-size:10px;margin:5px 4px';
+  list.append(row);
+  list.scrollTop = list.scrollHeight;
+}
 
-  content.append(name,bubble,time);
+// REELS
 
-  if(mine){
-    row.append(content,avatar);
-  }else{
-    row.append(avatar,content);
+async function reels() {
+  const posts = await api('/api/reels');
+
+  $('#view').innerHTML = `
+    <div class="reels-feed">
+      ${posts.map(post => `
+        <article class="reel-card">
+          <video src="${esc(post.url)}" controls playsinline loop preload="metadata"></video>
+          <div class="reel-info">
+            <button class="feed-author" onclick="openProfile('${post.userId}')">
+              <img src="${avatar(post.user)}">
+              <span><b>@${username(post.user)}</b></span>
+            </button>
+            <p>${esc(post.caption || '')}</p>
+            <div class="feed-actions">
+              <button class="small-btn" onclick="likePost('${post.id}')">
+                ♡ ${post.likes?.length || 0}
+              </button>
+              <button class="small-btn" onclick="commentPost('${post.id}')">
+                ◌ Izoh
+              </button>
+              <button class="small-btn" onclick="sharePost('${post.id}')">
+                ↗ Ulashish
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join('') || '<div class="empty">Hozircha Reels videolari yo‘q.</div>'}
+    </div>
+  `;
+}
+
+// SHARE REEL / POST
+
+async function sharePost(postId) {
+  try {
+    const contacts = await api('/api/chats');
+
+    const modal = document.createElement('div');
+    modal.className = 'post-modal';
+
+    modal.innerHTML = `
+      <div class="modal-backdrop"></div>
+      <div class="post-dialog" style="display:block;width:min(480px,95vw);padding:22px">
+        <button class="modal-close">×</button>
+        <h2>Postni ulashish</h2>
+        <p class="muted">Yuborish uchun chatni tanlang</p>
+        <div class="chat-list" id="shareContacts" style="max-height:55vh;overflow:auto">
+          ${contacts.map(user => `
+            <button class="chat-item" data-share-user="${user.id}" style="width:100%;text-align:left;color:inherit;cursor:pointer">
+              <img src="${avatar(user)}">
+              <span style="flex:1">
+                <b>${displayName(user)}</b>
+                <small>@${username(user)}</small>
+              </span>
+              <span>➤</span>
+            </button>
+          `).join('') || '<div class="empty">Hali yozishgan odamlaringiz yo‘q.</div>'}
+        </div>
+      </div>
+    `;
+
+    document.body.append(modal);
+
+    const close = () => modal.remove();
+    modal.querySelector('.modal-backdrop').onclick = close;
+    modal.querySelector('.modal-close').onclick = close;
+
+    modal.querySelectorAll('[data-share-user]').forEach(btn => {
+      btn.onclick = () => {
+        const to = btn.dataset.shareUser;
+        const target = contacts.find(u => u.id === to);
+
+        if (!target) return;
+
+        location.href =
+          '/chat.html?with=' + encodeURIComponent(to) +
+          '&share=' + encodeURIComponent(postId);
+      };
+    });
+  } catch (e) {
+    toast(e.message);
   }
-
-  box.appendChild(row);
-  box.scrollTop=box.scrollHeight;
 }
 
-// ================= PROFILE =================
+// NOTIFICATIONS
 
-function myProfileView(){
-  location.href='/profile.html?id='+me.id;
+async function loadNotificationCount() {
+  try {
+    notificationCache = await api('/api/notifications');
+    updateNotificationBadge();
+  } catch (e) {
+    console.error(e);
+  }
 }
+
+function updateNotificationBadge() {
+  const count = notificationCache.filter(n => !n.read).length;
+  const badge = $('#notificationBadge');
+
+  if (badge) {
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? '99+' : count;
+    badge.style.cssText = `
+      margin-left:auto;background:#895cff;color:white;
+      border-radius:20px;padding:3px 7px;font-size:11px
+    `;
+  }
+}
+
+async function notifications() {
+  notificationCache = await api('/api/notifications');
+
+  $('#view').innerHTML = `
+    <div style="max-width:760px;margin:auto">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <h3 class="section-title">Bildirishnomalar</h3>
+        <button class="small-btn" id="readAllNotifications">Hammasini o‘qish</button>
+      </div>
+      <div class="chat-list">
+        ${notificationCache.map(item => `
+          <div class="chat-item" style="${item.read ? 'opacity:.65' : 'border-color:#8064c7'}">
+            <div style="flex:1">
+              <b>${esc(item.text)}</b>
+              <small>${new Date(item.createdAt).toLocaleString('uz-UZ')}</small>
+            </div>
+            ${!item.read ? '<span style="color:#a78bfa">●</span>' : ''}
+          </div>
+        `).join('') || '<div class="empty">Hozircha bildirishnomalar yo‘q.</div>'}
+      </div>
+    </div>
+  `;
+
+  $('#readAllNotifications').onclick = async () => {
+    await api('/api/notifications/read', { method: 'POST' });
+    notificationCache.forEach(n => n.read = true);
+    updateNotificationBadge();
+    notifications();
+  };
+}
+
+// PROFILE
+
+function openProfile(id) {
+  location.href = '/profile.html?id=' + encodeURIComponent(id);
+}
+
+function myProfileView() {
+  location.href = '/profile.html?id=' + encodeURIComponent(me.id);
+}
+
+// THEME
+
+function toggleTheme() {
+  document.body.classList.toggle('light');
+  localStorage.setItem(
+    'rovagramTheme',
+    document.body.classList.contains('light') ? 'light' : 'dark'
+  );
+}
+
+// START
+
+document.addEventListener('DOMContentLoaded', boot);
+
+window.createPost = createPost;
+window.addStory = addStory;
+window.viewStory = viewStory;
+window.likePost = likePost;
+window.commentPost = commentPost;
+window.sharePost = sharePost;
+window.openProfile = openProfile;
+window.toggleTheme = toggleTheme;
