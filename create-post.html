@@ -1,0 +1,34 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROVAGRAM — Post</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#09090f;color:white;font-family:Arial,sans-serif}
+header{padding:20px;border-bottom:1px solid #282638}
+header a{color:#a78bfa;text-decoration:none}
+main{max-width:500px;margin:35px auto;padding:20px}
+h2{margin-top:0}
+input,textarea{width:100%;background:#1b1b28;color:white;border:1px solid #363348;border-radius:14px;padding:14px;margin:12px 0}
+textarea{min-height:110px;resize:vertical}
+#preview{width:100%;max-height:400px;object-fit:contain;border-radius:16px;margin-top:10px;display:none;background:#151520}
+button{width:100%;border:0;background:#8b5cf6;color:white;border-radius:14px;padding:15px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<header><a href="index.html">‹ ROVAGRAM</a></header>
+<main>
+<h2>＋ Post joylash</h2>
+<input type="file" id="media" accept="image/*,video/*">
+<img id="preview" alt="Preview">
+<textarea id="caption" maxlength="500" placeholder="Post haqida yozing..."></textarea>
+<button id="publish">Postni joylash</button>
+<p id="status"></p>
+</main>
+<script src="create-post.js"></script>
+</body>
+</html>
