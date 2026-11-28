@@ -2105,3 +2105,60 @@ button:disabled {
     padding: 0 10px;
   }
 }
+
+/* ROVAGRAM TOP HEADER */
+.rov-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.telegram-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 43px;
+  padding: 0 17px;
+  border: 1px solid #36b9ff55;
+  border-radius: 13px;
+  color: #fff !important;
+  background: linear-gradient(120deg,#168bd0,#6552d9);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: .2s ease;
+}
+
+.telegram-top svg {
+  width: 18px;
+  height: 18px;
+  fill: white;
+}
+
+.telegram-top:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px #168bd055;
+}
+
+@media(max-width:600px) {
+  .header-actions { gap: 7px; }
+  .telegram-top {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .telegram-top svg {
+    width: 15px;
+    height: 15px;
+  }
+}
