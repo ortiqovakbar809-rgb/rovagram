@@ -1,6 +1,460 @@
-const $=s=>document.querySelector(s),token=localStorage.getItem('vyroToken'),id=new URLSearchParams(location.search).get('id');const api=async(url,opts={})=>{opts.headers={...(opts.headers||{}),Authorization:'Bearer '+token,...(opts.body instanceof FormData?{}:{'Content-Type':'application/json'})};const r=await fetch(url,opts);let d;try{d=await r.json()}catch{d={error:'Server javobi noto‘g‘ri'}}if(!r.ok)throw Error(d.error||'Xatolik');return d};const esc=s=>String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const img=u=>u||'/logo.png';let me,profile,users=[];(async()=>{if(!token){location.href='/';return}try{me=await api('/api/me');await renderProfile()}catch(e){$('#profilePage').innerHTML=`<div class="empty">${esc(e.message)}</div>`}})();
-async function renderProfile(){profile=await api('/api/profile/'+(id||me.id));const own=profile.id===me.id;document.title='@'+profile.username+' — ROVAGRAM';users=await api('/api/users').catch(()=>[]);$('#profilePage').innerHTML=`<section class="ig-profile"><div class="profile-menu-row">${own?'<button class="menu-toggle" id="menuToggle">☰</button>':'<a class="ghost" href="/">←</a>'}<a class="brand" href="/" style="margin:0"><img src="logo.png">ROVAGRAM</a></div>${own?'<div class="profile-menu" id="profileMenu" hidden><button id="editToggle">Profilni tahrirlash</button><button id="passwordToggle">Parolni o‘zgartirish</button><button id="themeToggle">◐ Oq / qora rejim</button><button class="danger" id="logout">Hisobdan chiqish</button></div>':''}<div class="ig-top"><img class="ig-avatar" src="${esc(img(profile.avatar))}"><div class="ig-info"><div class="ig-name-row"><h1>${esc(profile.username)}</h1>${own?'':`<button class="primary" id="follow">${profile.followers.includes(me.id)?'Obunani bekor qilish':'Obuna bo‘lish'}</button><a class="small-btn" href="/chat.html?with=${profile.id}">Xabar</a>`}</div><div class="ig-stats"><span><b>${profile.posts.length}</b> post</span><span><b>${profile.followers.length}</b> obunachi</span><span><b>${profile.following.length}</b> obuna</span></div><h3>${esc(profile.displayName||profile.username)}</h3><p>${esc(profile.bio||'Bio hali qo‘shilmagan')}</p></div></div>${own?`<section class="panel ig-edit" id="editPanel" hidden><h3>Profilni tahrirlash</h3><form class="edit-form" id="edit"><label>Profil rasmi</label><input type="file" id="avatarFile" accept="image/*"><input name="username" value="${esc(profile.username)}" placeholder="Nickname"><input name="displayName" value="${esc(profile.displayName)}" placeholder="Ism"><textarea name="bio" placeholder="Bio">${esc(profile.bio)}</textarea><button class="primary">Saqlash</button><small id="editStatus"></small></form></section><section class="panel password-panel" id="passwordPanel" hidden><h3>Parolni o‘zgartirish</h3><form id="passwordForm" class="edit-form"><input name="oldPassword" type="password" placeholder="Eski parol" required><input name="newPassword" type="password" placeholder="Yangi parol (6+ belgi)" required minlength="6"><button class="primary">Parolni saqlash</button><small id="passwordStatus"></small></form></section><section class="panel ig-upload"><h3>＋ Yangi post</h3><form class="edit-form" id="postForm"><input type="file" name="media" accept="image/*,video/*" required><input name="caption" placeholder="Post tavsifi..." maxlength="500"><button class="primary">Ulashish</button><small id="status"></small></form></section>`:''}<div class="ig-divider">▦ POSTLAR</div><div class="ig-grid" id="postGrid">${profile.posts.map(postTile).join('')||'<div class="empty ig-empty">Hozircha post yo‘q</div>'}</div></section><div id="postModal" class="post-modal" hidden></div>`;
-if(!own){$('#follow').onclick=async()=>{await api('/api/follow/'+profile.id,{method:'POST'});renderProfile()}}else{const menu=$('#profileMenu');$('#menuToggle').onclick=()=>menu.hidden=!menu.hidden;$('#editToggle').onclick=()=>{$('#editPanel').hidden=!$('#editPanel').hidden;menu.hidden=true};$('#passwordToggle').onclick=()=>{$('#passwordPanel').hidden=!$('#passwordPanel').hidden;menu.hidden=true};$('#themeToggle').onclick=()=>{document.body.classList.toggle('light');localStorage.setItem('rovagramTheme',document.body.classList.contains('light')?'light':'dark');menu.hidden=true};if(localStorage.getItem('rovagramTheme')==='light')document.body.classList.add('light');$('#logout').onclick=()=>{localStorage.removeItem('vyroToken');location.href='/'};$('#edit').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);let avatar=profile.avatar;const file=$('#avatarFile').files[0];try{if(file){const fd=new FormData();fd.append('media',file);const up=await api('/api/upload',{method:'POST',body:fd});avatar=up.url}await api('/api/profile',{method:'PATCH',body:JSON.stringify({username:f.get('username'),displayName:f.get('displayName'),bio:f.get('bio'),avatar})});renderProfile()}catch(x){$('#editStatus').textContent=x.message}};$('#passwordForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await api('/api/change-password',{method:'POST',body:JSON.stringify({oldPassword:f.get('oldPassword'),newPassword:f.get('newPassword')})});$('#passwordStatus').textContent='Parol yangilandi';e.target.reset()}catch(x){$('#passwordStatus').textContent=x.message}};$('#postForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),file=f.get('media'),status=$('#status');if(!file?.size)return;status.textContent='Yuklanmoqda...';try{const d=new FormData();d.append('media',file);const up=await api('/api/upload',{method:'POST',body:d});await api('/api/posts',{method:'POST',body:JSON.stringify({url:up.url,type:up.mimetype.startsWith('video')?'video':'image',caption:f.get('caption')})});renderProfile()}catch(x){status.textContent=x.message}}}$('#postGrid').querySelectorAll('[data-post]').forEach(el=>el.onclick=()=>openPost(el.dataset.post));}
-function postTile(p){const media=p.type==='video'?`<video src="${esc(p.url)}#t=0.1" muted playsinline></video><span class="video-mark">▶</span>`:`<img src="${esc(p.url)}" loading="lazy">`;return `<button class="ig-tile" data-post="${p.id}">${media}<span class="tile-overlay">♥ ${(p.likes||[]).length}　▢ ${(p.comments||[]).length}</span></button>`}
-async function openPost(postId){const p=await api('/api/posts/'+postId),modal=$('#postModal');modal.hidden=false;const media=p.type==='video'?`<video class="modal-media" src="${esc(p.url)}" controls autoplay playsinline></video>`:`<img class="modal-media" src="${esc(p.url)}">`;modal.innerHTML=`<div class="modal-backdrop" data-close="1"></div><section class="post-dialog"><button class="modal-close" id="closePost">×</button><div class="post-visual">${media}</div><div class="post-details"><div class="post-author"><img class="avatar" src="${esc(img(p.user?.avatar))}"><b>@${esc(p.user?.username||'user')}</b></div><p>${esc(p.caption)}</p><div class="post-actions"><button class="small-btn" id="likePost">${p.likes.includes(me.id)?'♥':'♡'} Like · ${p.likes.length}</button><button class="small-btn" id="sharePost">↗ Uzatish</button></div><div class="comment-list" id="commentList">${p.comments.map(c=>`<p><b>@${esc(c.username)}</b> ${esc(c.text)}</p>`).join('')||'<span class="muted">Hozircha izoh yo‘q</span>'}</div><form class="comment-form" id="commentForm"><input id="commentInput" placeholder="Izoh yozing..." maxlength="500" required><button class="primary">Yuborish</button></form></div></section>`;$('#closePost').onclick=()=>modal.hidden=true;modal.querySelector('[data-close]').onclick=()=>modal.hidden=true;$('#likePost').onclick=async()=>{await api('/api/posts/'+postId+'/like',{method:'POST'});openPost(postId)};$('#commentForm').onsubmit=async e=>{e.preventDefault();const text=$('#commentInput').value.trim();if(text){await api('/api/posts/'+postId+'/comments',{method:'POST',body:JSON.stringify({text})});openPost(postId)}};$('#sharePost').onclick=()=>sharePost(p)}
-async function sharePost(p){const who=prompt('Postni qaysi nikga yuboramiz?');if(!who)return;const u=users.find(x=>x.username.toLowerCase()===who.replace(/^@/,'').toLowerCase());if(!u){alert('Foydalanuvchi topilmadi');return}location.href=`/chat.html?with=${u.id}&share=${p.id}`}
+
+const $ = s => document.querySelector(s);
+const token = localStorage.getItem('vyroToken');
+const id = new URLSearchParams(location.search).get('id');
+
+const api = async (url, opts = {}) => {
+  const headers = {
+    ...(opts.headers || {}),
+    Authorization: 'Bearer ' + token
+  };
+
+  if (!(opts.body instanceof FormData) && opts.body) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const r = await fetch(url, { ...opts, headers });
+  let d;
+
+  try {
+    d = await r.json();
+  } catch {
+    d = { error: 'Server javobi noto‘g‘ri' };
+  }
+
+  if (!r.ok) throw Error(d.error || 'Xatolik');
+  return d;
+};
+
+const esc = s => String(s ?? '').replace(/[&<>'"]/g, c => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}[c]));
+
+const img = u => u || '/logo.png';
+
+let me, profile, users = [];
+
+(async () => {
+  if (!token) {
+    location.href = '/';
+    return;
+  }
+
+  try {
+    me = await api('/api/me');
+    await renderProfile();
+  } catch (e) {
+    $('#profilePage').innerHTML =
+      `<div class="profile-error">${esc(e.message)}</div>`;
+  }
+})();
+
+async function renderProfile() {
+  profile = await api('/api/profile/' + (id || me.id));
+
+  profile.posts = Array.isArray(profile.posts) ? profile.posts : [];
+  profile.followers = Array.isArray(profile.followers) ? profile.followers : [];
+  profile.following = Array.isArray(profile.following) ? profile.following : [];
+
+  const own = String(profile.id) === String(me.id);
+  document.title = '@' + profile.username + ' — ROVAGRAM';
+
+  users = await api('/api/users').catch(() => []);
+
+  $('#profilePage').innerHTML = `
+    <section class="modern-profile">
+
+      <div class="profile-topbar">
+        <a href="/" class="profile-back">←</a>
+        <div class="profile-brand">
+          <img src="/logo.png" alt="">
+          <span>ROVAGRAM</span>
+        </div>
+        ${own ? `
+          <button class="profile-settings" id="menuToggle" aria-label="Sozlamalar">
+            <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+          </button>
+        ` : '<span></span>'}
+      </div>
+
+      ${own ? `
+        <div class="profile-dropdown" id="profileMenu" hidden>
+          <button id="editToggle">✎ Profilni tahrirlash</button>
+          <button id="passwordToggle">♙ Parolni o‘zgartirish</button>
+          <button id="themeToggle">◐ Mavzuni almashtirish</button>
+          <button class="logout-action" id="logout">Hisobdan chiqish</button>
+        </div>
+      ` : ''}
+
+      <div class="profile-cover">
+        <div class="cover-glow"></div>
+        <div class="cover-label">YOUR SPACE. YOUR STORY.</div>
+      </div>
+
+      <div class="profile-main">
+        <div class="profile-identity">
+          <img class="modern-avatar" src="${esc(img(profile.avatar))}" alt="Avatar">
+          <div class="profile-identity-info">
+            <h1>${esc(profile.displayName || profile.username)}</h1>
+            <span>@${esc(profile.username)}</span>
+          </div>
+        </div>
+
+        <div class="profile-buttons">
+          ${own ? `
+            <button class="profile-action primary-action" id="editProfileButton">
+              Profilni tahrirlash
+            </button>
+            <button class="profile-action secondary-action" id="shareProfile">
+              Profilni ulashish
+            </button>
+          ` : `
+            <button class="profile-action primary-action" id="follow">
+              ${profile.followers.some(x => String(x) === String(me.id))
+                ? 'Obunani bekor qilish'
+                : '＋ Obuna bo‘lish'}
+            </button>
+            <a class="profile-action secondary-action"
+               href="/chat.html?with=${encodeURIComponent(profile.id)}">
+              ✉ Xabar yozish
+            </a>
+          `}
+        </div>
+
+        <div class="profile-stats">
+          <div><strong>${profile.posts.length}</strong><span>Postlar</span></div>
+          <div><strong>${profile.followers.length}</strong><span>Obunachilar</span></div>
+          <div><strong>${profile.following.length}</strong><span>Obunalar</span></div>
+        </div>
+
+        <div class="profile-bio">
+          <h3>${esc(profile.displayName || profile.username)}</h3>
+          <p>${esc(profile.bio || 'Hozircha bio qo‘shilmagan.')}</p>
+        </div>
+
+        ${own ? `
+          <section class="profile-edit-panel" id="editPanel" hidden>
+            <h3>Profilni tahrirlash</h3>
+            <form id="editForm">
+              <label>Profil rasmi</label>
+              <input type="file" id="avatarFile" accept="image/*">
+              <label>Nickname</label>
+              <input name="username" value="${esc(profile.username)}" required minlength="3">
+              <label>Ism</label>
+              <input name="displayName" value="${esc(profile.displayName || '')}">
+              <label>Bio</label>
+              <textarea name="bio" maxlength="300">${esc(profile.bio || '')}</textarea>
+              <button class="profile-action primary-action">O‘zgarishlarni saqlash</button>
+              <small id="editStatus"></small>
+            </form>
+          </section>
+
+          <section class="profile-edit-panel" id="passwordPanel" hidden>
+            <h3>Parolni o‘zgartirish</h3>
+            <form id="passwordForm">
+              <input name="oldPassword" type="password" placeholder="Eski parol" required>
+              <input name="newPassword" type="password" placeholder="Yangi parol" minlength="6" required>
+              <button class="profile-action primary-action">Parolni saqlash</button>
+              <small id="passwordStatus"></small>
+            </form>
+          </section>
+
+          <section class="profile-edit-panel upload-panel">
+            <h3>＋ Yangi post joylash</h3>
+            <form id="postForm">
+              <input type="file" name="media" accept="image/*,video/*" required>
+              <input name="caption" placeholder="Post haqida yozing..." maxlength="500">
+              <button class="profile-action primary-action">Postni ulashish</button>
+              <small id="postStatus"></small>
+            </form>
+          </section>
+        ` : ''}
+
+        <div class="profile-post-heading">
+          <span>▦</span>
+          <b>POSTLAR</b>
+        </div>
+
+        <div class="modern-post-grid" id="postGrid">
+          ${profile.posts.map(postTile).join('') ||
+            '<div class="profile-empty">Hozircha postlar mavjud emas</div>'}
+        </div>
+      </div>
+    </section>
+
+    <div class="profile-post-modal" id="postModal" hidden></div>
+  `;
+
+  bindProfileEvents(own);
+}
+
+function postTile(p) {
+  const media = p.type === 'video'
+    ? `<video src="${esc(p.url)}#t=0.1" muted playsinline></video>
+       <span class="video-indicator">▶</span>`
+    : `<img src="${esc(p.url)}" loading="lazy" alt="">`;
+
+  return `
+    <button class="modern-post-tile" data-post="${esc(p.id)}">
+      ${media}
+      <span class="post-tile-overlay">
+        ♥ ${(p.likes || []).length}
+       　▢ ${(p.comments || []).length}
+      </span>
+    </button>
+  `;
+}
+
+function bindProfileEvents(own) {
+  if (!own) {
+    $('#follow').onclick = async () => {
+      try {
+        await api('/api/follow/' + profile.id, { method: 'POST' });
+        await renderProfile();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+  } else {
+    const menu = $('#profileMenu');
+
+    $('#menuToggle').onclick = () => {
+      menu.hidden = !menu.hidden;
+    };
+
+    $('#editToggle').onclick = () => {
+      $('#editPanel').hidden = !$('#editPanel').hidden;
+      menu.hidden = true;
+    };
+
+    $('#editProfileButton').onclick = () => {
+      $('#editPanel').hidden = !$('#editPanel').hidden;
+      $('#editPanel').scrollIntoView({ behavior: 'smooth' });
+    };
+
+    $('#passwordToggle').onclick = () => {
+      $('#passwordPanel').hidden = !$('#passwordPanel').hidden;
+      menu.hidden = true;
+    };
+
+    $('#themeToggle').onclick = () => {
+      document.body.classList.toggle('light');
+      localStorage.setItem(
+        'rovagramTheme',
+        document.body.classList.contains('light') ? 'light' : 'dark'
+      );
+      menu.hidden = true;
+    };
+
+    if (localStorage.getItem('rovagramTheme') === 'light') {
+      document.body.classList.add('light');
+    }
+
+    $('#logout').onclick = () => {
+      localStorage.removeItem('vyroToken');
+      location.href = '/';
+    };
+
+    $('#shareProfile').onclick = async () => {
+      const url = location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Profil havolasi nusxalandi!');
+      } catch {
+        prompt('Profil havolasi:', url);
+      }
+    };
+
+    $('#editForm').onsubmit = async e => {
+      e.preventDefault();
+
+      const form = new FormData(e.target);
+      const status = $('#editStatus');
+      status.textContent = 'Saqlanmoqda...';
+
+      try {
+        let avatar = profile.avatar;
+        const file = $('#avatarFile').files[0];
+
+        if (file) {
+          const fd = new FormData();
+          fd.append('media', file);
+          const uploaded = await api('/api/upload', {
+            method: 'POST',
+            body: fd
+          });
+          avatar = uploaded.url;
+        }
+
+        await api('/api/profile', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            username: form.get('username'),
+            displayName: form.get('displayName'),
+            bio: form.get('bio'),
+            avatar
+          })
+        });
+
+        await renderProfile();
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    };
+
+    $('#passwordForm').onsubmit = async e => {
+      e.preventDefault();
+
+      const form = new FormData(e.target);
+      const status = $('#passwordStatus');
+
+      try {
+        await api('/api/change-password', {
+          method: 'POST',
+          body: JSON.stringify({
+            oldPassword: form.get('oldPassword'),
+            newPassword: form.get('newPassword')
+          })
+        });
+
+        status.textContent = 'Parol muvaffaqiyatli yangilandi!';
+        e.target.reset();
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    };
+
+    $('#postForm').onsubmit = async e => {
+      e.preventDefault();
+
+      const form = new FormData(e.target);
+      const file = form.get('media');
+      const status = $('#postStatus');
+
+      if (!file || !file.size) return;
+
+      status.textContent = 'Media yuklanmoqda...';
+
+      try {
+        const fd = new FormData();
+        fd.append('media', file);
+
+        const uploaded = await api('/api/upload', {
+          method: 'POST',
+          body: fd
+        });
+
+        await api('/api/posts', {
+          method: 'POST',
+          body: JSON.stringify({
+            url: uploaded.url,
+            type: uploaded.mimetype.startsWith('video') ? 'video' : 'image',
+            caption: form.get('caption')
+          })
+        });
+
+        await renderProfile();
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    };
+  }
+
+  $('#postGrid').querySelectorAll('[data-post]').forEach(el => {
+    el.onclick = () => openPost(el.dataset.post);
+  });
+}
+
+async function openPost(postId) {
+  const p = await api('/api/posts/' + postId);
+  const modal = $('#postModal');
+
+  modal.hidden = false;
+
+  const media = p.type === 'video'
+    ? `<video class="post-modal-media" src="${esc(p.url)}" controls autoplay playsinline></video>`
+    : `<img class="post-modal-media" src="${esc(p.url)}" alt="">`;
+
+  const likes = Array.isArray(p.likes) ? p.likes : [];
+  const comments = Array.isArray(p.comments) ? p.comments : [];
+
+  modal.innerHTML = `
+    <div class="post-modal-backdrop" id="closeBackdrop"></div>
+    <section class="post-modal-content">
+      <button class="post-modal-close" id="closePost">×</button>
+      <div class="post-modal-visual">${media}</div>
+      <div class="post-modal-details">
+        <div class="post-modal-author">
+          <img src="${esc(img(p.user?.avatar))}" alt="">
+          <b>@${esc(p.user?.username || 'user')}</b>
+        </div>
+        <p>${esc(p.caption || '')}</p>
+        <div class="post-modal-actions">
+          <button id="likePost">
+            ${likes.some(x => String(x) === String(me.id)) ? '♥' : '♡'}
+            ${likes.length}
+          </button>
+          <button id="sharePost">↗ Ulashish</button>
+        </div>
+        <div class="post-comments">
+          ${comments.map(c => `
+            <p><b>@${esc(c.username)}</b> ${esc(c.text)}</p>
+          `).join('') || '<span>Hozircha izoh yo‘q</span>'}
+        </div>
+        <form id="commentForm">
+          <input id="commentInput" placeholder="Izoh yozing..." maxlength="500" required>
+          <button class="primary-action">Yuborish</button>
+        </form>
+      </div>
+    </section>
+  `;
+
+  const close = () => {
+    modal.hidden = true;
+  };
+
+  $('#closePost').onclick = close;
+  $('#closeBackdrop').onclick = close;
+
+  $('#likePost').onclick = async () => {
+    await api('/api/posts/' + postId + '/like', { method: 'POST' });
+    await openPost(postId);
+  };
+
+  $('#commentForm').onsubmit = async e => {
+    e.preventDefault();
+    const text = $('#commentInput').value.trim();
+    if (!text) return;
+
+    await api('/api/posts/' + postId + '/comments', {
+      method: 'POST',
+      body: JSON.stringify({ text })
+    });
+
+    await openPost(postId);
+  };
+
+  $('#sharePost').onclick = () => sharePost(p);
+}
+
+async function sharePost(p) {
+  const who = prompt('Postni qaysi foydalanuvchiga yuboramiz?');
+  if (!who) return;
+
+  const user = users.find(x =>
+    String(x.username || '').toLowerCase() ===
+    who.replace(/^@/, '').toLowerCase()
+  );
+
+  if (!user) {
+    alert('Foydalanuvchi topilmadi');
+    return;
+  }
+
+  location.href =
+    `/chat.html?with=${encodeURIComponent(user.id)}&share=${encodeURIComponent(p.id)}`;
+}
