@@ -1,0 +1,14 @@
+{
+  "users": [
+    {
+      "id": "b0d49df1d724a7022c3a2a427590ede2",
+      "username": "akbar",
+      "passwordHash": "9c3afd0772fd9972cae9b08e1ffd5c740c6b53f2e92e62ec6ebe71f00c9d84d5",
+      "bio": "",
+      "avatar": "",
+      "created": 1795790970185
+    }
+  ],
+  "messages": [],
+  "follows": []
+}
