@@ -2,14 +2,19 @@
 const $ = s => document.querySelector(s);
 const token = () => localStorage.getItem('vyroToken');
 
-let me = null, mode = 'login', socket = null, feedCache = [];
+let me = null;
+let mode = 'login';
+let socket = null;
+let feedCache = [];
 let globalSeen = new Set();
 
 const api = async (url, opts = {}) => {
   opts.headers = {
     ...(opts.headers || {}),
     Authorization: 'Bearer ' + token(),
-    ...(opts.body instanceof FormData ? {} : {'Content-Type':'application/json'})
+    ...(opts.body instanceof FormData
+      ? {}
+      : {'Content-Type':'application/json'})
   };
 
   const r = await fetch(url, opts);
@@ -22,7 +27,11 @@ const api = async (url, opts = {}) => {
 const img = u => u || '/logo.png';
 
 const esc = s => String(s ?? '').replace(/[&<>'"]/g, c => ({
-  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
 }[c]));
 
 const icon = name => ({
@@ -65,7 +74,10 @@ function startSidebarFix() {
   if (!sidebar) return;
 
   removeSidebarTelegram();
-  sidebarObserver.observe(sidebar, { childList:true, subtree:true });
+  sidebarObserver.observe(sidebar, {
+    childList:true,
+    subtree:true
+  });
 }
 
 // BOOT
@@ -104,6 +116,7 @@ function showAuth() {
   document.querySelectorAll('[data-tab]').forEach(b => {
     b.onclick = () => {
       mode = b.dataset.tab;
+
       document.querySelectorAll('[data-tab]').forEach(x => {
         x.classList.toggle('active', x === b);
       });
@@ -127,7 +140,7 @@ function showAuth() {
       });
 
       const d = await r.json();
-      if (!r.ok) throw Error(d.error);
+      if (!r.ok) throw Error(d.error || 'Xatolik');
 
       localStorage.setItem('vyroToken', d.token);
       location.href = '/';
@@ -160,15 +173,6 @@ function showApp() {
 
 function setupNavigation() {
   ensureNavigation();
-
-  document.querySelectorAll('[data-view]').forEach(b => {
-    b.onclick = () => navigate(b.dataset.view);
-  });
-
-  $('#createPostNav').onclick = () => {
-    setActiveNav('create');
-    createPost();
-  };
 }
 
 function setActiveNav(view) {
@@ -209,6 +213,8 @@ function ensureNavigation() {
     ['reels','Reels']
   ];
 
+  const ordered = [];
+
   defs.forEach(([key,label]) => {
     let b = sidebar.querySelector(`[data-view="${key}"]`);
 
@@ -218,7 +224,13 @@ function ensureNavigation() {
       b.dataset.view = key;
     }
 
-    b.innerHTML = `<span class="nav-symbol">${icon(key)}</span><span>${label}</span>`;
+    b.type = 'button';
+    b.innerHTML = `
+      <span class="nav-symbol">${icon(key)}</span>
+      <span>${label}</span>
+    `;
+
+    ordered.push(b);
   });
 
   let create = $('#createPostNav');
@@ -229,7 +241,13 @@ function ensureNavigation() {
     create.className = 'nav';
   }
 
-  create.innerHTML = `<span class="nav-symbol">${icon('add')}</span><span>Post joylash</span>`;
+  create.type = 'button';
+  create.innerHTML = `
+    <span class="nav-symbol">${icon('add')}</span>
+    <span>Post joylash</span>
+  `;
+
+  ordered.push(create);
 
   let profile = sidebar.querySelector('[data-view="profile"]');
 
@@ -239,21 +257,26 @@ function ensureNavigation() {
     profile.dataset.view = 'profile';
   }
 
-  profile.innerHTML = `<span class="nav-symbol">${icon('profile')}</span><span>Profil</span>`;
+  profile.type = 'button';
+  profile.innerHTML = `
+    <span class="nav-symbol">${icon('profile')}</span>
+    <span>Profil</span>
+  `;
 
-  const ordered = [
-    ...defs.map(([k]) => sidebar.querySelector(`[data-view="${k}"]`)),
-    create,
-    profile
-  ];
+  ordered.push(profile);
 
   ordered.forEach(el => sidebar.appendChild(el));
 
   sidebar.querySelectorAll('a,button').forEach(el => {
+    const text = (el.textContent || '').trim().toLowerCase();
+    const href = el.getAttribute('href') || '';
+
     if (
-      (el.textContent || '').trim().toLowerCase() === 'telegram' ||
-      (el.getAttribute('href') || '').includes('t.me/rovagram_uz')
-    ) el.remove();
+      text === 'telegram' ||
+      href.includes('t.me/rovagram_uz')
+    ) {
+      el.remove();
+    }
   });
 
   setupNavigationHandlers();
@@ -265,6 +288,7 @@ function setupNavigationHandlers() {
   });
 
   const create = $('#createPostNav');
+
   if (create) {
     create.onclick = () => {
       setActiveNav('create');
@@ -299,6 +323,7 @@ function home() {
 
   loadStories();
   loadFeed();
+
   $('#addStory').onclick = addStory;
 }
 
@@ -400,9 +425,13 @@ async function loadFeed() {
     f.querySelectorAll('[data-like]').forEach(b => {
       b.onclick = async () => {
         try {
-          await api('/api/posts/' + b.dataset.like + '/like', {method:'POST'});
+          await api('/api/posts/' + b.dataset.like + '/like', {
+            method:'POST'
+          });
           loadFeed();
-        } catch (e) { alert(e.message); }
+        } catch (e) {
+          alert(e.message);
+        }
       };
     });
 
@@ -415,10 +444,15 @@ async function loadFeed() {
     });
 
     f.querySelectorAll('[data-user]').forEach(b => {
-      b.onclick = () => location.href = '/profile.html?id=' + encodeURIComponent(b.dataset.user);
+      b.onclick = () => {
+        location.href = '/profile.html?id=' +
+          encodeURIComponent(b.dataset.user);
+      };
     });
   } catch (e) {
-    if ($('#feed')) $('#feed').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+    if ($('#feed')) {
+      $('#feed').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+    }
   }
 }
 
@@ -436,12 +470,21 @@ function postHTML(p) {
           <small>@${esc(p.user?.username || 'user')}</small>
         </span>
       </button>
+
       ${media}
+
       <p class="caption">${esc(p.caption || '')}</p>
+
       <div class="feed-actions">
-        <button class="small-btn" data-like="${esc(p.id)}">♥ ${p.likes?.length || 0}</button>
-        <button class="small-btn" data-comment="${esc(p.id)}">Comment · ${p.comments?.length || 0}</button>
-        <button class="small-btn" data-share="${esc(p.id)}">↗ Uzatish</button>
+        <button class="small-btn" data-like="${esc(p.id)}">
+          ♥ ${p.likes?.length || 0}
+        </button>
+        <button class="small-btn" data-comment="${esc(p.id)}">
+          Comment · ${p.comments?.length || 0}
+        </button>
+        <button class="small-btn" data-share="${esc(p.id)}">
+          ↗ Uzatish
+        </button>
       </div>
     </article>
   `;
@@ -483,10 +526,12 @@ async function sharePost(id) {
 
     modal.innerHTML = `
       <div class="share-backdrop" data-share-close></div>
+
       <section class="share-content">
         <button class="modal-close" data-share-close aria-label="Yopish">×</button>
         <h3>Kimga yuboramiz?</h3>
         <p class="muted">Avval yozishgan foydalanuvchilaringiz</p>
+
         <div class="share-contacts">
           ${list.map(u => `
             <button class="share-contact" data-share-user="${esc(u.id)}">
@@ -652,24 +697,38 @@ async function loadReels() {
           <p>${esc(p.caption || '')}</p>
 
           <div class="reel-actions">
-            <button data-reel-like="${esc(p.id)}">♥ ${(p.likes || []).length}</button>
-            <button data-reel-comment="${esc(p.id)}">Izoh ${(p.comments || []).length}</button>
-            <button data-reel-share="${esc(p.id)}">Ulashish</button>
+            <button data-reel-like="${esc(p.id)}">
+              ♥ ${(p.likes || []).length}
+            </button>
+            <button data-reel-comment="${esc(p.id)}">
+              Izoh ${(p.comments || []).length}
+            </button>
+            <button data-reel-share="${esc(p.id)}">
+              Ulashish
+            </button>
           </div>
         </div>
       </article>
-    `).join('') || '<div class="empty panel">Hozircha Reels videolari yo‘q. Video post joylang!</div>';
+    `).join('') ||
+      '<div class="empty panel">Hozircha Reels videolari yo‘q. Video post joylang!</div>';
 
     box.querySelectorAll('[data-reel-user]').forEach(b => {
-      b.onclick = () => location.href = '/profile.html?id=' + encodeURIComponent(b.dataset.reelUser);
+      b.onclick = () => {
+        location.href = '/profile.html?id=' +
+          encodeURIComponent(b.dataset.reelUser);
+      };
     });
 
     box.querySelectorAll('[data-reel-like]').forEach(b => {
       b.onclick = async () => {
         try {
-          await api('/api/posts/' + b.dataset.reelLike + '/like', {method:'POST'});
+          await api('/api/posts/' + b.dataset.reelLike + '/like', {
+            method:'POST'
+          });
           loadReels();
-        } catch (e) { alert(e.message); }
+        } catch (e) {
+          alert(e.message);
+        }
       };
     });
 
@@ -722,10 +781,15 @@ async function loadUsers(q = '') {
     `).join('') || '<div class="empty">Foydalanuvchi topilmadi</div>';
 
     grid.querySelectorAll('[data-open-user]').forEach(b => {
-      b.onclick = () => location.href = '/profile.html?id=' + encodeURIComponent(b.dataset.openUser);
+      b.onclick = () => {
+        location.href = '/profile.html?id=' +
+          encodeURIComponent(b.dataset.openUser);
+      };
     });
   } catch (e) {
-    if ($('#peopleGrid')) $('#peopleGrid').textContent = e.message;
+    if ($('#peopleGrid')) {
+      $('#peopleGrid').textContent = e.message;
+    }
   }
 }
 
@@ -753,8 +817,11 @@ async function chats() {
           <small>@${esc(x.username)}</small>
           <p>${esc(
             x.lastMessage?.text ||
-            (x.lastMessage?.postId ? 'Post yuborildi' :
-            x.lastMessage?.audioUrl ? 'Ovozli xabar' : '')
+            (x.lastMessage?.postId
+              ? 'Post yuborildi'
+              : x.lastMessage?.audioUrl
+                ? 'Ovozli xabar'
+                : '')
           )}</p>
         </span>
         ${x.unread ? `<b class="unread-count">${x.unread}</b>` : ''}
@@ -762,7 +829,9 @@ async function chats() {
       </a>
     `).join('') || '<div class="empty">Hali shaxsiy chat yo‘q</div>';
   } catch (e) {
-    if ($('#chatList')) $('#chatList').textContent = e.message;
+    if ($('#chatList')) {
+      $('#chatList').textContent = e.message;
+    }
   }
 }
 
@@ -833,8 +902,6 @@ function globalChat() {
     if (!value || !socket.connected) return;
 
     send.disabled = true;
-
-    // Server global-message hodisasi {text} obyektini kutadi.
     socket.emit('global-message', {text:value});
 
     input.value = '';
