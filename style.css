@@ -1837,3 +1837,271 @@ textarea::placeholder {
     padding: 17px;
   }
 }
+
+/* =================================
+   ROVAGRAM — PREMIUM BUTTON SYSTEM
+================================= */
+
+button,
+.button,
+.primary,
+.ghost,
+.small-btn,
+.nav,
+.telegram-top,
+.profile-action {
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform .2s ease,
+    background .2s ease,
+    border-color .2s ease,
+    box-shadow .2s ease,
+    color .2s ease;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #8b72ff;
+  outline-offset: 3px;
+}
+
+/* Asosiy tugmalar */
+button.primary,
+.primary,
+.profile-action.primary-action {
+  min-height: 43px;
+  padding: 0 19px;
+  border: 1px solid #9275ff55;
+  border-radius: 12px;
+  color: #fff !important;
+  background: linear-gradient(120deg, #7955ed, #287fca);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 5px 18px #7044d833;
+}
+
+button.primary:hover,
+.primary:hover,
+.profile-action.primary-action:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 25px #7044d855;
+  filter: brightness(1.12);
+}
+
+/* Ikkinchi darajali tugmalar */
+button.ghost,
+.ghost,
+.small-btn,
+.secondary-action {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid #343750;
+  border-radius: 11px;
+  color: #e9eaff !important;
+  background: #191c2d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+button.ghost:hover,
+.ghost:hover,
+.small-btn:hover,
+.secondary-action:hover {
+  border-color: #8b72ff;
+  color: #fff !important;
+  background: #27213e;
+  transform: translateY(-2px);
+}
+
+/* Yon menyu tugmalari */
+.nav {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  color: #aeb2ca;
+}
+
+.nav:hover {
+  color: #fff;
+  background: #ffffff0c;
+  border-color: #ffffff12;
+  transform: translateX(3px);
+}
+
+.nav.active {
+  color: #fff;
+  border-color: #8b72ff35;
+  background: linear-gradient(100deg, #7955ed30, #287fca18);
+  box-shadow: inset 3px 0 #9275ff;
+}
+
+/* Yuqori profil tugmasi */
+.mini-profile {
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 13px 5px 6px;
+  border: 1px solid #343750;
+  border-radius: 13px;
+  color: #fff;
+  background: #171a2b;
+  font-weight: 750;
+}
+
+.mini-profile:hover {
+  border-color: #8b72ff;
+  background: #222039;
+  transform: translateY(-2px);
+}
+
+.mini-profile img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Telegram */
+.telegram-top {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #36b9ff55;
+  border-radius: 12px;
+  color: #fff !important;
+  background: linear-gradient(120deg, #168bd0, #6552d9);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.telegram-top:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px #168bd055;
+}
+
+/* Yozish va yuborish tugmalari */
+.composer button,
+.comment-form button,
+.post-modal-details form button {
+  min-height: 43px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 12px;
+  color: white !important;
+  background: linear-gradient(120deg, #7955ed, #287fca);
+  font-weight: 800;
+}
+
+.composer button:hover,
+.comment-form button:hover,
+.post-modal-details form button:hover {
+  filter: brightness(1.15);
+  transform: translateY(-2px);
+}
+
+/* Ovozli xabar */
+.voice-button {
+  display: grid;
+  place-items: center;
+  border: 1px solid #444765;
+  border-radius: 13px;
+  color: #e8eaff;
+  background: #1b1e30;
+  font-size: 18px;
+}
+
+.voice-button:hover {
+  border-color: #9275ff;
+  background: #29213f;
+  transform: scale(1.05);
+}
+
+/* Reels tugmalari */
+.reel-actions button {
+  min-height: 42px;
+  border: 1px solid #ffffff35;
+  border-radius: 12px;
+  color: #fff;
+  background: #11182799;
+  backdrop-filter: blur(12px);
+  font-weight: 750;
+}
+
+.reel-actions button:hover {
+  border-color: #a58aff;
+  background: #7955edbb;
+  transform: translateY(-2px);
+}
+
+/* Profil sozlamalari */
+.profile-settings,
+.profile-back {
+  cursor: pointer;
+}
+
+.profile-settings:hover,
+.profile-back:hover {
+  border-color: #9275ff;
+  color: #fff;
+  background: #29213f;
+  transform: rotate(-5deg);
+}
+
+/* Post kartochkalari */
+.ig-tile,
+.modern-post-tile {
+  cursor: pointer;
+}
+
+.ig-tile:hover,
+.modern-post-tile:hover {
+  box-shadow: 0 0 0 2px #9275ff;
+}
+
+/* Modal yopish tugmasi */
+.modal-close,
+.post-modal-close {
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.modal-close:hover,
+.post-modal-close:hover {
+  color: white;
+  background: #ff456b;
+  transform: rotate(90deg);
+}
+
+/* Barcha tugmalar bosilganda */
+button:active,
+.profile-action:active,
+.telegram-top:active {
+  transform: scale(.96);
+}
+
+/* Disabled */
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Mobil qurilma */
+@media(max-width:600px) {
+  .primary,
+  button.primary,
+  .ghost,
+  .small-btn {
+    min-height: 39px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .telegram-top {
+    min-height: 38px;
+    padding: 0 10px;
+  }
+}
