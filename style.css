@@ -1260,3 +1260,44 @@ input::placeholder, textarea::placeholder {
     height: 70px;
   }
 }
+
+/* TEXT CONTRAST FIX */
+
+.stories,
+.story {
+  color: var(--text) !important;
+  background: transparent !important;
+}
+
+.story span {
+  color: #c7c9dc !important;
+}
+
+.story button,
+button.story,
+.story-add {
+  color: #ffffff !important;
+  background: var(--panel2) !important;
+  border: 1px solid var(--line) !important;
+}
+
+.story small,
+.story p {
+  color: #c7c9dc !important;
+}
+
+.post-caption,
+.post-card p,
+.profile-card p {
+  color: #e5e7f5;
+}
+
+input,
+textarea {
+  color: #ffffff !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #9296ad !important;
+}
