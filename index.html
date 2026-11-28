@@ -2,35 +2,33 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ROVAGRAM — Social Messenger</title>
-  <link rel="icon" href="logo.png">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROVAGRAM</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="loader" id="loader">
-  <img src="logo.png" alt="ROVAGRAM">
+  <img src="logo.png">
   <b>ROVAGRAM</b>
   <span>Preparing your space...</span>
 </div>
 
 <main class="auth-wrap" id="auth" hidden>
   <section class="auth-card">
-    <img class="brand-logo" src="logo.png" alt="ROVAGRAM">
+    <img class="brand-logo" src="logo.png">
     <h1>ROVAGRAM</h1>
     <p>People. Moments. Messages.</p>
-
     <div class="tabs">
       <button class="active" data-tab="login">Kirish</button>
       <button data-tab="register">Ro‘yxatdan o‘tish</button>
     </div>
-
     <form id="authForm">
       <input name="username" placeholder="Nickname" required minlength="3">
       <input name="password" type="password" placeholder="Parol" required minlength="6">
-      <button class="primary" type="submit">Davom etish</button>
+      <button class="primary">Davom etish</button>
     </form>
     <small id="authError"></small>
   </section>
@@ -39,63 +37,49 @@
 <div class="app" id="app" hidden>
   <aside class="sidebar">
     <a class="brand" href="/">
-      <img src="logo.png" alt="">
-      ROVAGRAM
+      <img src="logo.png">ROVAGRAM
     </a>
 
     <button class="nav active" data-view="home">
-      <span class="nav-symbol">⌂</span>
-      <span>Bosh sahifa</span>
+      <span class="nav-symbol">⌂</span><span>Bosh sahifa</span>
     </button>
-
     <button class="nav" data-view="search">
-      <span class="nav-symbol">⌕</span>
-      <span>Qidiruv</span>
+      <span class="nav-symbol">⌕</span><span>Qidiruv</span>
     </button>
-
     <button class="nav" data-view="chats">
-      <span class="nav-symbol">▤</span>
-      <span>Chatlar</span>
+      <span class="nav-symbol">▤</span><span>Chatlar</span>
     </button>
-
     <button class="nav" data-view="global">
-      <span class="nav-symbol">◎</span>
-      <span>Global chat</span>
+      <span class="nav-symbol">◎</span><span>Global chat</span>
     </button>
-
     <button class="nav" data-view="profile">
-      <span class="nav-symbol">◉</span>
-      <span>Profil</span>
+      <span class="nav-symbol">◉</span><span>Profil</span>
     </button>
-
-    <button class="nav" data-view="reels">
-      <span class="nav-symbol">▷</span>
-      <span>Reels</span>
-    </button>
-
-    <button class="nav" data-view="notifications">
-      <span class="nav-symbol">♧</span>
-      <span>Bildirishnomalar</span>
-      <span id="notificationBadge" class="notification-badge" hidden>0</span>
-    </button>
-
-    <a class="nav telegram-link" href="https://t.me/rovagram_uz" target="_blank" rel="noopener">
-      <span class="nav-symbol">➤</span>
-      <span>Telegram</span>
-    </a>
   </aside>
 
   <section class="main">
-    <header>
+    <header class="rov-header">
       <div>
         <h2 id="pageTitle">Bosh sahifa</h2>
         <p>People. Moments. Messages.</p>
       </div>
 
-      <button class="mini-profile" id="topProfile">
-        <img id="myAvatar" src="logo.png" alt="">
-        <span id="myName">Profil</span>
-      </button>
+      <div class="header-actions">
+        <a class="telegram-top"
+           href="https://t.me/rovagram_uz"
+           target="_blank"
+           rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21.5 3.5 18.3 20c-.2 1.2-.9 1.5-1.8 1l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L5.7 13.6.8 12c-1.1-.3-1.1-1 .2-1.5L20 3.1c.9-.3 1.7.2 1.5.4Z"/>
+          </svg>
+          Telegram
+        </a>
+
+        <button class="mini-profile" id="topProfile">
+          <img id="myAvatar" src="logo.png" alt="">
+          <span id="myName">Profil</span>
+        </button>
+      </div>
     </header>
 
     <div id="view" class="view"></div>
