@@ -36,7 +36,9 @@ const esc = s => String(s ?? '').replace(/[&<>'"]/g, c => ({
 
 const img = u => u || '/logo.png';
 
-let me, profile, users = [];
+let me = null;
+let profile = null;
+let users = [];
 
 (async () => {
   if (!token) {
@@ -54,26 +56,36 @@ let me, profile, users = [];
 })();
 
 async function renderProfile() {
-  profile = await api('/api/profile/' + (id || me.id));
+  profile = await api('/api/profile/' + encodeURIComponent(id || me.id));
 
   profile.posts = Array.isArray(profile.posts) ? profile.posts : [];
   profile.followers = Array.isArray(profile.followers) ? profile.followers : [];
   profile.following = Array.isArray(profile.following) ? profile.following : [];
 
   const own = String(profile.id) === String(me.id);
+
   document.title = '@' + profile.username + ' — ROVAGRAM';
 
   users = await api('/api/users').catch(() => []);
+
+  if (!Array.isArray(users)) users = [];
+
+  // O'zimizni ham foydalanuvchilar ro'yxatiga qo'shamiz
+  if (!users.some(u => String(u.id) === String(me.id))) {
+    users.push(me);
+  }
 
   $('#profilePage').innerHTML = `
     <section class="modern-profile">
 
       <div class="profile-topbar">
         <a href="/" class="profile-back">←</a>
+
         <div class="profile-brand">
           <img src="/logo.png" alt="">
           <span>ROVAGRAM</span>
         </div>
+
         ${own ? `
           <button class="profile-settings" id="menuToggle" aria-label="Sozlamalar">
             <svg viewBox="0 0 24 24">
@@ -100,8 +112,12 @@ async function renderProfile() {
       </div>
 
       <div class="profile-main">
+
         <div class="profile-identity">
-          <img class="modern-avatar" src="${esc(img(profile.avatar))}" alt="Avatar">
+          <img class="modern-avatar"
+               src="${esc(img(profile.avatar))}"
+               alt="Avatar">
+
           <div class="profile-identity-info">
             <h1>${esc(profile.displayName || profile.username)}</h1>
             <span>@${esc(profile.username)}</span>
@@ -113,6 +129,7 @@ async function renderProfile() {
             <button class="profile-action primary-action" id="editProfileButton">
               Profilni tahrirlash
             </button>
+
             <button class="profile-action secondary-action" id="shareProfile">
               Profilni ulashish
             </button>
@@ -122,6 +139,7 @@ async function renderProfile() {
                 ? 'Obunani bekor qilish'
                 : '＋ Obuna bo‘lish'}
             </button>
+
             <a class="profile-action secondary-action"
                href="/chat.html?with=${encodeURIComponent(profile.id)}">
               ✉ Xabar yozish
@@ -130,6 +148,7 @@ async function renderProfile() {
         </div>
 
         <div class="profile-stats">
+
           <button type="button" class="profile-stat">
             <strong>${profile.posts.length}</strong>
             <span>Postlar</span>
@@ -144,6 +163,7 @@ async function renderProfile() {
             <strong>${profile.following.length}</strong>
             <span>Obunalar</span>
           </button>
+
         </div>
 
         <div class="profile-bio">
@@ -154,40 +174,71 @@ async function renderProfile() {
         ${own ? `
           <section class="profile-edit-panel" id="editPanel" hidden>
             <h3>Profilni tahrirlash</h3>
+
             <form id="editForm">
               <label>Profil rasmi</label>
               <input type="file" id="avatarFile" accept="image/*">
 
               <label>Nickname</label>
-              <input name="username" value="${esc(profile.username)}" required minlength="3">
+              <input name="username"
+                     value="${esc(profile.username)}"
+                     required minlength="3">
 
               <label>Ism</label>
-              <input name="displayName" value="${esc(profile.displayName || '')}">
+              <input name="displayName"
+                     value="${esc(profile.displayName || '')}">
 
               <label>Bio</label>
               <textarea name="bio" maxlength="300">${esc(profile.bio || '')}</textarea>
 
-              <button class="profile-action primary-action">O‘zgarishlarni saqlash</button>
+              <button class="profile-action primary-action">
+                O‘zgarishlarni saqlash
+              </button>
+
               <small id="editStatus"></small>
             </form>
           </section>
 
           <section class="profile-edit-panel" id="passwordPanel" hidden>
             <h3>Parolni o‘zgartirish</h3>
+
             <form id="passwordForm">
-              <input name="oldPassword" type="password" placeholder="Eski parol" required>
-              <input name="newPassword" type="password" placeholder="Yangi parol" minlength="6" required>
-              <button class="profile-action primary-action">Parolni saqlash</button>
+              <input name="oldPassword"
+                     type="password"
+                     placeholder="Eski parol"
+                     required>
+
+              <input name="newPassword"
+                     type="password"
+                     placeholder="Yangi parol"
+                     minlength="6"
+                     required>
+
+              <button class="profile-action primary-action">
+                Parolni saqlash
+              </button>
+
               <small id="passwordStatus"></small>
             </form>
           </section>
 
           <section class="profile-edit-panel upload-panel">
             <h3>＋ Yangi post joylash</h3>
+
             <form id="postForm">
-              <input type="file" name="media" accept="image/*,video/*" required>
-              <input name="caption" placeholder="Post haqida yozing..." maxlength="500">
-              <button class="profile-action primary-action">Postni ulashish</button>
+              <input type="file"
+                     name="media"
+                     accept="image/*,video/*"
+                     required>
+
+              <input name="caption"
+                     placeholder="Post haqida yozing..."
+                     maxlength="500">
+
+              <button class="profile-action primary-action">
+                Postni ulashish
+              </button>
+
               <small id="postStatus"></small>
             </form>
           </section>
@@ -202,6 +253,7 @@ async function renderProfile() {
           ${profile.posts.map(postTile).join('') ||
             '<div class="profile-empty">Hozircha postlar mavjud emas</div>'}
         </div>
+
       </div>
     </section>
 
@@ -214,20 +266,24 @@ async function renderProfile() {
   bindConnectionButtons();
 }
 
-// FOLLOWERS / FOLLOWING
+// OBUNACHILAR VA OBUNALAR
 
 function bindConnectionButtons() {
-  $('#showFollowers').onclick = () => {
-    openConnections('followers');
-  };
+  const followersButton = $('#showFollowers');
+  const followingButton = $('#showFollowing');
 
-  $('#showFollowing').onclick = () => {
-    openConnections('following');
-  };
+  if (followersButton) {
+    followersButton.onclick = () => openConnections('followers');
+  }
+
+  if (followingButton) {
+    followingButton.onclick = () => openConnections('following');
+  }
 }
 
-function openConnections(type) {
+async function openConnections(type) {
   const modal = $('#connectionsModal');
+
   const ids = type === 'followers'
     ? profile.followers
     : profile.following;
@@ -235,10 +291,6 @@ function openConnections(type) {
   const heading = type === 'followers'
     ? 'Obunachilar'
     : 'Obunalar';
-
-  const list = ids.map(userId =>
-    users.find(u => String(u.id) === String(userId))
-  ).filter(Boolean);
 
   modal.hidden = false;
 
@@ -251,21 +303,8 @@ function openConnections(type) {
         <button id="connectionsClose" aria-label="Yopish">×</button>
       </header>
 
-      <div class="connections-list">
-        ${list.length ? list.map(u => `
-          <button class="connection-user" data-connection-user="${esc(u.id)}">
-            <img src="${esc(img(u.avatar))}" alt="">
-            <span>
-              <b>${esc(u.displayName || u.username)}</b>
-              <small>@${esc(u.username)}</small>
-            </span>
-            <span class="connection-arrow">›</span>
-          </button>
-        `).join('') : `
-          <div class="connections-empty">
-            ${ids.length ? 'Foydalanuvchilar ro‘yxati yuklanmadi.' : 'Hozircha bu ro‘yxat bo‘sh.'}
-          </div>
-        `}
+      <div class="connections-list" id="connectionsList">
+        <div class="connections-empty">Yuklanmoqda...</div>
       </div>
     </section>
   `;
@@ -277,13 +316,86 @@ function openConnections(type) {
   $('#connectionsClose').onclick = close;
   $('#connectionsCloseBg').onclick = close;
 
-  modal.querySelectorAll('[data-connection-user]').forEach(button => {
-    button.onclick = () => {
-      location.href = '/profile.html?id=' +
-        encodeURIComponent(button.dataset.connectionUser);
-    };
-  });
+  const listElement = $('#connectionsList');
+
+  try {
+    // Avval mavjud foydalanuvchilar ro'yxatidan qidiramiz
+    const found = ids.map(userId =>
+      users.find(u => String(u.id) === String(userId))
+    );
+
+    // Topilmagan foydalanuvchilar profilini alohida yuklaymiz
+    const missingIds = ids.filter((userId, index) => !found[index]);
+
+    const loaded = await Promise.all(
+      missingIds.map(userId =>
+        api('/api/profile/' + encodeURIComponent(userId))
+          .catch(() => null)
+      )
+    );
+
+    const allUsers = [
+      ...found.filter(Boolean),
+      ...loaded.filter(Boolean)
+    ];
+
+    // Takroriy foydalanuvchilarni olib tashlaymiz
+    const uniqueUsers = [
+      ...new Map(
+        allUsers.map(u => [String(u.id), u])
+      ).values()
+    ];
+
+    if (!ids.length) {
+      listElement.innerHTML = `
+        <div class="connections-empty">
+          Hozircha bu ro‘yxat bo‘sh.
+        </div>
+      `;
+      return;
+    }
+
+    if (!uniqueUsers.length) {
+      listElement.innerHTML = `
+        <div class="connections-empty">
+          Foydalanuvchilar ro‘yxati yuklanmadi.
+        </div>
+      `;
+      return;
+    }
+
+    listElement.innerHTML = uniqueUsers.map(u => `
+      <button class="connection-user"
+              data-connection-user="${esc(u.id)}">
+
+        <img src="${esc(img(u.avatar))}" alt="">
+
+        <span>
+          <b>${esc(u.displayName || u.username)}</b>
+          <small>@${esc(u.username)}</small>
+        </span>
+
+        <span class="connection-arrow">›</span>
+      </button>
+    `).join('');
+
+    listElement.querySelectorAll('[data-connection-user]').forEach(button => {
+      button.onclick = () => {
+        location.href = '/profile.html?id=' +
+          encodeURIComponent(button.dataset.connectionUser);
+      };
+    });
+
+  } catch (e) {
+    listElement.innerHTML = `
+      <div class="connections-empty">
+        Ro‘yxatni yuklashda xatolik yuz berdi.
+      </div>
+    `;
+  }
 }
+
+// MODAL DIZAYNI
 
 function addProfileModalStyles() {
   if ($('#connectionModalStyles')) return;
@@ -394,6 +506,7 @@ function addProfileModalStyles() {
       text-align: left;
       cursor: pointer;
       font: inherit;
+      transition: background .2s;
     }
 
     .connection-user:hover {
@@ -436,12 +549,23 @@ function addProfileModalStyles() {
       opacity: .65;
       font-size: 13px;
     }
+
+    @media(max-width:480px) {
+      .connections-box {
+        width: calc(100% - 20px);
+        max-height: 75vh;
+      }
+
+      .profile-stat strong {
+        font-size: 19px;
+      }
+    }
   `;
 
   document.head.appendChild(style);
 }
 
-// POST TILE
+// POST KARTASI
 
 function postTile(p) {
   const media = p.type === 'video'
@@ -452,6 +576,7 @@ function postTile(p) {
   return `
     <button class="modern-post-tile" data-post="${esc(p.id)}">
       ${media}
+
       <span class="post-tile-overlay">
         ♥ ${(p.likes || []).length}
         　▢ ${(p.comments || []).length}
@@ -460,18 +585,22 @@ function postTile(p) {
   `;
 }
 
-// PROFILE EVENTS
+// PROFIL TUGMALARI
 
 function bindProfileEvents(own) {
   if (!own) {
     $('#follow').onclick = async () => {
       try {
-        await api('/api/follow/' + profile.id, { method: 'POST' });
+        await api('/api/follow/' + profile.id, {
+          method: 'POST'
+        });
+
         await renderProfile();
       } catch (e) {
         alert(e.message);
       }
     };
+
   } else {
     const menu = $('#profileMenu');
 
@@ -525,11 +654,14 @@ function bindProfileEvents(own) {
       }
     };
 
+    // PROFILNI TAHRIRLASH
+
     $('#editForm').onsubmit = async e => {
       e.preventDefault();
 
       const form = new FormData(e.target);
       const status = $('#editStatus');
+
       status.textContent = 'Saqlanmoqda...';
 
       try {
@@ -559,10 +691,13 @@ function bindProfileEvents(own) {
         });
 
         await renderProfile();
+
       } catch (err) {
         status.textContent = err.message;
       }
     };
+
+    // PAROLNI O'ZGARTIRISH
 
     $('#passwordForm').onsubmit = async e => {
       e.preventDefault();
@@ -581,10 +716,13 @@ function bindProfileEvents(own) {
 
         status.textContent = 'Parol muvaffaqiyatli yangilandi!';
         e.target.reset();
+
       } catch (err) {
         status.textContent = err.message;
       }
     };
+
+    // YANGI POST
 
     $('#postForm').onsubmit = async e => {
       e.preventDefault();
@@ -610,12 +748,15 @@ function bindProfileEvents(own) {
           method: 'POST',
           body: JSON.stringify({
             url: uploaded.url,
-            type: uploaded.mimetype.startsWith('video') ? 'video' : 'image',
+            type: uploaded.mimetype.startsWith('video')
+              ? 'video'
+              : 'image',
             caption: form.get('caption')
           })
         });
 
         await renderProfile();
+
       } catch (err) {
         status.textContent = err.message;
       }
@@ -627,7 +768,7 @@ function bindProfileEvents(own) {
   });
 }
 
-// OPEN POST
+// POSTNI OCHISH
 
 async function openPost(postId) {
   try {
@@ -637,7 +778,9 @@ async function openPost(postId) {
     modal.hidden = false;
 
     const media = p.type === 'video'
-      ? `<video class="post-modal-media" src="${esc(p.url)}" controls autoplay playsinline></video>`
+      ? `<video class="post-modal-media"
+                src="${esc(p.url)}"
+                controls autoplay playsinline></video>`
       : `<img class="post-modal-media" src="${esc(p.url)}" alt="">`;
 
     const likes = Array.isArray(p.likes) ? p.likes : [];
@@ -649,9 +792,12 @@ async function openPost(postId) {
       <section class="post-modal-content">
         <button class="post-modal-close" id="closePost">×</button>
 
-        <div class="post-modal-visual">${media}</div>
+        <div class="post-modal-visual">
+          ${media}
+        </div>
 
         <div class="post-modal-details">
+
           <div class="post-modal-author">
             <img src="${esc(img(p.user?.avatar))}" alt="">
             <b>@${esc(p.user?.username || 'user')}</b>
@@ -664,19 +810,28 @@ async function openPost(postId) {
               ${likes.some(x => String(x) === String(me.id)) ? '♥' : '♡'}
               ${likes.length}
             </button>
+
             <button id="sharePost">↗ Ulashish</button>
           </div>
 
           <div class="post-comments">
             ${comments.map(c => `
-              <p><b>@${esc(c.username)}</b> ${esc(c.text)}</p>
+              <p>
+                <b>@${esc(c.username)}</b>
+                ${esc(c.text)}
+              </p>
             `).join('') || '<span>Hozircha izoh yo‘q</span>'}
           </div>
 
           <form id="commentForm">
-            <input id="commentInput" placeholder="Izoh yozing..." maxlength="500" required>
+            <input id="commentInput"
+                   placeholder="Izoh yozing..."
+                   maxlength="500"
+                   required>
+
             <button class="primary-action">Yuborish</button>
           </form>
+
         </div>
       </section>
     `;
@@ -690,8 +845,12 @@ async function openPost(postId) {
 
     $('#likePost').onclick = async () => {
       try {
-        await api('/api/posts/' + postId + '/like', { method: 'POST' });
+        await api('/api/posts/' + postId + '/like', {
+          method: 'POST'
+        });
+
         await openPost(postId);
+
       } catch (e) {
         alert(e.message);
       }
@@ -700,37 +859,51 @@ async function openPost(postId) {
     $('#commentForm').onsubmit = async e => {
       e.preventDefault();
 
-      const text = $('#commentInput').value.trim();
-      if (!text) return;
+      const commentText = $('#commentInput').value.trim();
+      if (!commentText) return;
 
       try {
         await api('/api/posts/' + postId + '/comments', {
           method: 'POST',
-          body: JSON.stringify({ text })
+          body: JSON.stringify({ text: commentText })
         });
 
         await openPost(postId);
+
       } catch (err) {
         alert(err.message);
       }
     };
 
     $('#sharePost').onclick = () => sharePost(p);
+
   } catch (e) {
     alert(e.message);
   }
 }
 
-// SHARE POST
+// POSTNI ULASHISH
 
 async function sharePost(p) {
   const who = prompt('Postni qaysi foydalanuvchiga yuboramiz?');
   if (!who) return;
 
-  const user = users.find(x =>
-    String(x.username || '').toLowerCase() ===
-    who.replace(/^@/, '').toLowerCase()
+  const username = who.replace(/^@/, '').toLowerCase();
+
+  let user = users.find(x =>
+    String(x.username || '').toLowerCase() === username
   );
+
+  if (!user) {
+    try {
+      const result = await api('/api/users?q=' + encodeURIComponent(username));
+      user = Array.isArray(result)
+        ? result.find(x =>
+            String(x.username || '').toLowerCase() === username
+          )
+        : null;
+    } catch {}
+  }
 
   if (!user) {
     alert('Foydalanuvchi topilmadi');
