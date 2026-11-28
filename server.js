@@ -1,29 +1,714 @@
-const express=require('express');const http=require('http');const {Server}=require('socket.io');const fs=require('fs');const path=require('path');const crypto=require('crypto');const multer=require('multer');
-const app=express(),server=http.createServer(app),io=new Server(server);const PORT=process.env.PORT||3000;const DATA=path.join(__dirname,'data');const UP=path.join(__dirname,'uploads');fs.mkdirSync(DATA,{recursive:true});fs.mkdirSync(UP,{recursive:true});
-const dbFile=path.join(DATA,'db.json');let db=fs.existsSync(dbFile)?JSON.parse(fs.readFileSync(dbFile)): {users:[],messages:[],posts:[],global:[],stories:[]};function save(){fs.writeFileSync(dbFile,JSON.stringify(db,null,2))}const sessions=new Map();const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
-app.use(express.json({limit:'2mb'}));app.use(express.static(__dirname));app.use('/uploads',express.static(UP));
-const storage=multer.diskStorage({destination:UP,filename:(req,file,cb)=>cb(null,Date.now()+'-'+crypto.randomBytes(5).toString('hex')+path.extname(file.originalname).slice(0,10))});const upload=multer({storage,limits:{fileSize:30*1024*1024},fileFilter:(r,f,cb)=>cb(null,/^(image|video)\//.test(f.mimetype))});
-function auth(req,res,next){const token=(req.headers.authorization||'').replace('Bearer ','');const id=sessions.get(token);req.user=db.users.find(u=>u.id===id);if(!req.user)return res.status(401).json({error:'Avval tizimga kiring'});next()}
-const pub=u=>({id:u.id,username:u.username,displayName:u.displayName||u.username,avatar:u.avatar||'',bio:u.bio||'',followers:u.followers||[],following:u.following||[],createdAt:u.createdAt});
-app.post('/api/register',(req,res)=>{let {username,password}=req.body;username=String(username||'').trim().replace(/^@/,'');if(username.length<3||username.length>20||!/^[a-zA-Z0-9_.]+$/.test(username)||String(password||'').length<6)return res.status(400).json({error:'Nik 3-20 belgi, parol kamida 6 belgi bo‘lsin'});if(db.users.some(u=>u.username.toLowerCase()===username.toLowerCase()))return res.status(409).json({error:'Bu nik band'});const u={id:crypto.randomUUID(),username,password:hash(password),displayName:username,avatar:'',bio:'',followers:[],following:[],createdAt:Date.now()};db.users.push(u);save();const token=crypto.randomUUID();sessions.set(token,u.id);res.json({token,user:pub(u)})});
-app.post('/api/login',(req,res)=>{const {username,password}=req.body;const u=db.users.find(x=>x.username.toLowerCase()===String(username||'').replace(/^@/,'').toLowerCase()&&x.password===hash(String(password||'')));if(!u)return res.status(401).json({error:'Login yoki parol xato'});const token=crypto.randomUUID();sessions.set(token,u.id);res.json({token,user:pub(u)})});
-app.get('/api/me',auth,(req,res)=>res.json(pub(req.user)));
-app.get('/api/users',auth,(req,res)=>{const q=String(req.query.q||'').toLowerCase();res.json(db.users.filter(u=>u.id!==req.user.id&&u.username.toLowerCase().includes(q)).slice(0,60).map(pub))});
-app.get('/api/profile/:id',auth,(req,res)=>{const u=db.users.find(x=>x.id===req.params.id);if(!u)return res.status(404).json({error:'Profil topilmadi'});res.json({...pub(u),posts:db.posts.filter(p=>p.userId===u.id).reverse().map(p=>({...p,likes:p.likes||[],comments:p.comments||[]}))})});
-app.get('/api/posts/:id',auth,(req,res)=>{const p=db.posts.find(x=>x.id===req.params.id);if(!p)return res.status(404).json({error:'Post topilmadi'});const u=db.users.find(x=>x.id===p.userId);res.json({...p,likes:p.likes||[],comments:p.comments||[],user:u?pub(u):null})});
-app.post('/api/posts/:id/like',auth,(req,res)=>{const p=db.posts.find(x=>x.id===req.params.id);if(!p)return res.status(404).json({error:'Post topilmadi'});p.likes=p.likes||[];const i=p.likes.indexOf(req.user.id);if(i>=0)p.likes.splice(i,1);else p.likes.push(req.user.id);save();res.json({liked:p.likes.includes(req.user.id),count:p.likes.length})});
-app.post('/api/posts/:id/comments',auth,(req,res)=>{const p=db.posts.find(x=>x.id===req.params.id);if(!p)return res.status(404).json({error:'Post topilmadi'});const text=String(req.body.text||'').trim();if(!text)return res.status(400).json({error:'Izoh yozing'});p.comments=p.comments||[];const c={id:crypto.randomUUID(),userId:req.user.id,username:req.user.username,displayName:req.user.displayName||req.user.username,text:text.slice(0,500),createdAt:Date.now()};p.comments.push(c);save();res.json(c)});
-app.patch('/api/profile',auth,(req,res)=>{let {username,displayName,bio,avatar}=req.body;if(username!==undefined){username=String(username).trim().replace(/^@/,'');if(username.length<3||username.length>20||!/^[a-zA-Z0-9_.]+$/.test(username))return res.status(400).json({error:'Nik formati noto‘g‘ri'});if(db.users.some(u=>u.id!==req.user.id&&u.username.toLowerCase()===username.toLowerCase()))return res.status(409).json({error:'Bu nik band'});req.user.username=username}if(displayName!==undefined)req.user.displayName=String(displayName).slice(0,40);if(bio!==undefined)req.user.bio=String(bio).slice(0,180);if(avatar!==undefined)req.user.avatar=String(avatar).slice(0,500);save();res.json(pub(req.user))});
-app.post('/api/follow/:id',auth,(req,res)=>{const target=db.users.find(u=>u.id===req.params.id);if(!target||target.id===req.user.id)return res.status(404).json({error:'Foydalanuvchi topilmadi'});target.followers=target.followers||[];req.user.following=req.user.following||[];const i=req.user.following.indexOf(target.id);if(i>=0){req.user.following.splice(i,1);target.followers=target.followers.filter(x=>x!==req.user.id)}else{req.user.following.push(target.id);target.followers.push(req.user.id)}save();res.json({following:req.user.following.includes(target.id),profile:pub(target)})});
-app.post('/api/upload',auth,upload.single('media'),(req,res)=>{if(!req.file)return res.status(400).json({error:'Rasm yoki video tanlang'});res.json({url:'/uploads/'+req.file.filename,mimetype:req.file.mimetype})});
-app.post('/api/posts',auth,(req,res)=>{const {url,caption,type}=req.body;if(!url)return res.status(400).json({error:'Media kerak'});const p={id:crypto.randomUUID(),userId:req.user.id,url,caption:String(caption||'').slice(0,500),type:type==='video'?'video':'image',createdAt:Date.now()};db.posts.push(p);save();res.json(p)});
-app.get('/api/messages/:id',auth,(req,res)=>res.json(db.messages.filter(m=>(m.from===req.user.id&&m.to===req.params.id)||(m.to===req.user.id&&m.from===req.params.id)).slice(-300)));
-app.get('/api/global',auth,(req,res)=>res.json(db.global.slice(-150)));
 
-app.get('/api/feed',auth,(req,res)=>res.json(db.posts.slice().reverse().map(p=>({...p,likes:p.likes||[],comments:p.comments||[],user:pub(db.users.find(u=>u.id===p.userId)||{id:'',username:'deleted',followers:[],following:[]})}))));
-app.get('/api/stories',auth,(req,res)=>res.json((db.stories||[]).filter(s=>Date.now()-s.createdAt<24*60*60*1000).slice().reverse().map(s=>({...s,user:pub(db.users.find(u=>u.id===s.userId)||{id:'',username:'deleted',followers:[],following:[]} )}))));
-app.post('/api/stories',auth,(req,res)=>{const {url,type,caption}=req.body;if(!url)return res.status(400).json({error:'Story media kerak'});const story={id:crypto.randomUUID(),userId:req.user.id,url,type:type==='video'?'video':'image',caption:String(caption||'').slice(0,200),createdAt:Date.now()};db.stories=db.stories||[];db.stories.push(story);save();res.json(story)});
-app.get('/api/chats',auth,(req,res)=>{const ids=new Set();db.messages.forEach(m=>{if(m.from===req.user.id)ids.add(m.to);if(m.to===req.user.id)ids.add(m.from)});res.json([...ids].map(id=>{const u=db.users.find(x=>x.id===id);const ms=db.messages.filter(m=>(m.from===req.user.id&&m.to===id)||(m.to===req.user.id&&m.from===id)).sort((a,b)=>a.createdAt-b.createdAt);return u?{user:pub(u),last:ms.at(-1)||null}:null}).filter(Boolean).sort((a,b)=>(b.last?.createdAt||0)-(a.last?.createdAt||0)))});
-app.post('/api/change-password',auth,(req,res)=>{const {oldPassword,newPassword}=req.body;if(req.user.password!==hash(String(oldPassword||'')))return res.status(400).json({error:'Eski parol noto‘g‘ri'});if(String(newPassword||'').length<6)return res.status(400).json({error:'Yangi parol kamida 6 belgidan iborat bo‘lsin'});req.user.password=hash(newPassword);save();res.json({ok:true})});
-const online=new Map();io.on('connection',s=>{s.on('auth',(token,ack)=>{const id=sessions.get(token);if(!id){if(typeof ack==='function')ack({ok:false,error:'Sessiya tugagan. Qayta kiring.'});return}s.userId=id;online.set(id,s.id);io.emit('presence',{id,online:true});if(typeof ack==='function')ack({ok:true,userId:id})});s.on('private-message',payload=>{const to=payload?.to,body=payload?.text;if(!s.userId||!String(body||'').trim())return;const toUser=db.users.find(u=>u.id===to);if(!toUser)return;const m={id:crypto.randomUUID(),from:s.userId,to,text:String(body||'').slice(0,3000),postId:payload?.postId||null,createdAt:Date.now()};db.messages.push(m);save();s.emit('private-message',m);const sid=online.get(to);if(sid)io.to(sid).emit('private-message',m)});s.on('global-message',(body,ack)=>{const text=String(body||'').trim();if(!s.userId){if(typeof ack==='function')ack({ok:false,error:'Avval tizimga kiring'});return}if(!text){if(typeof ack==='function')ack({ok:false,error:'Xabar bo‘sh bo‘lmasin'});return}const user=db.users.find(u=>u.id===s.userId);if(!user){if(typeof ack==='function')ack({ok:false,error:'Foydalanuvchi topilmadi'});return}const m={id:crypto.randomUUID(),user:pub(user),text:text.slice(0,2000),createdAt:Date.now()};db.global.push(m);db.global=db.global.slice(-1000);save();io.emit('global-message',m);if(typeof ack==='function')ack({ok:true,id:m.id})});s.on('typing',to=>{const sid=online.get(to);if(sid&&s.userId)io.to(sid).emit('typing',{from:s.userId})});s.on('disconnect',()=>{if(s.userId){online.delete(s.userId);io.emit('presence',{id:s.userId,online:false})}})});
-app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'index.html')));server.listen(PORT,()=>console.log(`ROVAGRAM server: http://localhost:${PORT}`));
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+const PORT = process.env.PORT || 3000;
+const DATA = path.join(__dirname, 'data');
+const UP = path.join(__dirname, 'uploads');
+
+fs.mkdirSync(DATA, { recursive: true });
+fs.mkdirSync(UP, { recursive: true });
+
+const dbFile = path.join(DATA, 'db.json');
+
+const defaults = {
+  users: [],
+  messages: [],
+  posts: [],
+  global: [],
+  stories: [],
+  notifications: []
+};
+
+let db = defaults;
+
+try {
+  if (fs.existsSync(dbFile)) {
+    db = { ...defaults, ...JSON.parse(fs.readFileSync(dbFile, 'utf8')) };
+  }
+} catch (e) {
+  console.error('DB xatosi:', e);
+}
+
+function save() {
+  fs.writeFileSync(dbFile, JSON.stringify(db, null, 2));
+}
+
+const sessions = new Map();
+const online = new Map();
+
+const hash = value =>
+  crypto.createHash('sha256').update(value).digest('hex');
+
+const uid = () => crypto.randomUUID();
+
+app.use(express.json({ limit: '5mb' }));
+app.use(express.static(__dirname));
+app.use('/uploads', express.static(UP));
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, UP),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).slice(0, 12);
+    cb(null, Date.now() + '-' + crypto.randomBytes(5).toString('hex') + ext);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    cb(null, /^(image|video|audio)\//.test(file.mimetype));
+  }
+});
+
+function pub(user) {
+  if (!user) return null;
+
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName || user.username,
+    avatar: user.avatar || '',
+    bio: user.bio || '',
+    followers: user.followers || [],
+    following: user.following || [],
+    createdAt: user.createdAt
+  };
+}
+
+function auth(req, res, next) {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  const userId = sessions.get(token);
+
+  if (!userId) {
+    return res.status(401).json({ error: 'Sessiya tugagan. Qayta kiring.' });
+  }
+
+  req.user = db.users.find(u => u.id === userId);
+
+  if (!req.user) {
+    return res.status(401).json({ error: 'Foydalanuvchi topilmadi.' });
+  }
+
+  next();
+}
+
+function notify(userId, fromId, type, text, extra = {}) {
+  if (!userId || userId === fromId) return;
+
+  const item = {
+    id: uid(),
+    userId,
+    fromId,
+    type,
+    text,
+    read: false,
+    createdAt: Date.now(),
+    ...extra
+  };
+
+  db.notifications.push(item);
+  save();
+
+  io.to('user:' + userId).emit('notification', item);
+}
+
+function isOnline(userId) {
+  return (online.get(userId)?.size || 0) > 0;
+}
+
+function postWithUser(post) {
+  return {
+    ...post,
+    user: pub(db.users.find(u => u.id === post.userId)),
+    likes: post.likes || [],
+    comments: post.comments || []
+  };
+}
+
+// AUTH
+
+app.post('/api/register', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+
+  if (!/^[A-Za-z0-9_.]{3,20}$/.test(username)) {
+    return res.status(400).json({ error: 'Nickname 3–20 belgi bo‘lishi kerak.' });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Parol kamida 6 ta belgidan iborat bo‘lsin.' });
+  }
+
+  if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+    return res.status(400).json({ error: 'Bu nickname band.' });
+  }
+
+  const user = {
+    id: uid(),
+    username,
+    displayName: username,
+    password: hash(password),
+    avatar: '',
+    bio: '',
+    followers: [],
+    following: [],
+    createdAt: Date.now()
+  };
+
+  db.users.push(user);
+
+  const token = uid();
+  sessions.set(token, user.id);
+  save();
+
+  res.json({ token, user: pub(user) });
+});
+
+app.post('/api/login', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+
+  const user = db.users.find(
+    u => u.username.toLowerCase() === username.toLowerCase()
+  );
+
+  if (!user || user.password !== hash(password)) {
+    return res.status(401).json({ error: 'Nickname yoki parol noto‘g‘ri.' });
+  }
+
+  const token = uid();
+  sessions.set(token, user.id);
+
+  res.json({ token, user: pub(user) });
+});
+
+app.get('/api/me', auth, (req, res) => {
+  res.json(pub(req.user));
+});
+
+// USERS AND PROFILES
+
+app.get('/api/users', auth, (req, res) => {
+  const q = String(req.query.q || '').toLowerCase();
+
+  const users = db.users
+    .filter(u => u.id !== req.user.id)
+    .filter(u =>
+      !q ||
+      u.username.toLowerCase().includes(q) ||
+      (u.displayName || '').toLowerCase().includes(q)
+    )
+    .map(u => ({ ...pub(u), online: isOnline(u.id) }));
+
+  res.json(users);
+});
+
+app.get('/api/profile/:id', auth, (req, res) => {
+  const user = db.users.find(u =>
+    u.id === req.params.id || u.username === req.params.id
+  );
+
+  if (!user) return res.status(404).json({ error: 'Profil topilmadi.' });
+
+  const posts = db.posts
+    .filter(p => p.userId === user.id)
+    .map(postWithUser);
+
+  res.json({
+    ...pub(user),
+    online: isOnline(user.id),
+    posts
+  });
+});
+
+app.patch('/api/profile', auth, (req, res) => {
+  const displayName = String(req.body.displayName || '').trim().slice(0, 40);
+  const bio = String(req.body.bio || '').trim().slice(0, 250);
+  const avatar = String(req.body.avatar || '').slice(0, 500);
+
+  if (displayName) req.user.displayName = displayName;
+  req.user.bio = bio;
+
+  if (avatar.startsWith('/uploads/')) {
+    req.user.avatar = avatar;
+  }
+
+  save();
+  res.json(pub(req.user));
+});
+
+// UPLOAD: IMAGE, VIDEO, AUDIO
+
+app.post('/api/upload', auth, upload.single('media'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'Fayl yuklanmadi yoki formati noto‘g‘ri.' });
+  }
+
+  res.json({
+    url: '/uploads/' + req.file.filename,
+    mimetype: req.file.mimetype,
+    size: req.file.size
+  });
+});
+
+// POSTS AND REELS
+
+app.post('/api/posts', auth, (req, res) => {
+  const url = String(req.body.url || '');
+  const caption = String(req.body.caption || '').slice(0, 2000);
+  const type = req.body.type === 'video' ? 'video' : 'image';
+
+  if (!url.startsWith('/uploads/')) {
+    return res.status(400).json({ error: 'Media fayl noto‘g‘ri.' });
+  }
+
+  const post = {
+    id: uid(),
+    userId: req.user.id,
+    url,
+    caption,
+    type,
+    likes: [],
+    comments: [],
+    createdAt: Date.now()
+  };
+
+  db.posts.push(post);
+  save();
+
+  res.json(postWithUser(post));
+});
+
+app.get('/api/posts/:id', auth, (req, res) => {
+  const post = db.posts.find(p => p.id === req.params.id);
+
+  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
+
+  res.json(postWithUser(post));
+});
+
+app.get('/api/feed', auth, (req, res) => {
+  res.json(
+    db.posts
+      .slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(postWithUser)
+  );
+});
+
+app.get('/api/reels', auth, (req, res) => {
+  res.json(
+    db.posts
+      .filter(p => p.type === 'video')
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(postWithUser)
+  );
+});
+
+app.post('/api/posts/:id/like', auth, (req, res) => {
+  const post = db.posts.find(p => p.id === req.params.id);
+
+  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
+
+  post.likes ||= [];
+
+  const index = post.likes.indexOf(req.user.id);
+
+  if (index >= 0) {
+    post.likes.splice(index, 1);
+  } else {
+    post.likes.push(req.user.id);
+
+    notify(
+      post.userId,
+      req.user.id,
+      'like',
+      '@' + req.user.username + ' postingizga like bosdi.',
+      { postId: post.id }
+    );
+  }
+
+  save();
+  res.json({ likes: post.likes, liked: index < 0 });
+});
+
+app.post('/api/posts/:id/comments', auth, (req, res) => {
+  const post = db.posts.find(p => p.id === req.params.id);
+  const text = String(req.body.text || '').trim().slice(0, 1000);
+
+  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
+  if (!text) return res.status(400).json({ error: 'Izoh bo‘sh bo‘lmasin.' });
+
+  post.comments ||= [];
+
+  const comment = {
+    id: uid(),
+    userId: req.user.id,
+    username: req.user.username,
+    displayName: req.user.displayName,
+    text,
+    createdAt: Date.now()
+  };
+
+  post.comments.push(comment);
+
+  notify(
+    post.userId,
+    req.user.id,
+    'comment',
+    '@' + req.user.username + ' postingizga izoh yozdi.',
+    { postId: post.id }
+  );
+
+  save();
+  res.json(comment);
+});
+
+// FOLLOW
+
+app.post('/api/follow/:id', auth, (req, res) => {
+  const target = db.users.find(u => u.id === req.params.id);
+
+  if (!target) return res.status(404).json({ error: 'Foydalanuvchi topilmadi.' });
+  if (target.id === req.user.id) {
+    return res.status(400).json({ error: 'O‘zingizga obuna bo‘la olmaysiz.' });
+  }
+
+  req.user.following ||= [];
+  target.followers ||= [];
+
+  const index = req.user.following.indexOf(target.id);
+  let following;
+
+  if (index >= 0) {
+    req.user.following.splice(index, 1);
+    target.followers = target.followers.filter(id => id !== req.user.id);
+    following = false;
+  } else {
+    req.user.following.push(target.id);
+    target.followers.push(req.user.id);
+    following = true;
+
+    notify(
+      target.id,
+      req.user.id,
+      'follow',
+      '@' + req.user.username + ' sizga obuna bo‘ldi.'
+    );
+  }
+
+  save();
+
+  res.json({
+    following,
+    followers: target.followers.length
+  });
+});
+
+// NOTIFICATIONS
+
+app.get('/api/notifications', auth, (req, res) => {
+  const items = db.notifications
+    .filter(n => n.userId === req.user.id)
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  res.json(items);
+});
+
+app.post('/api/notifications/read', auth, (req, res) => {
+  db.notifications.forEach(n => {
+    if (n.userId === req.user.id) n.read = true;
+  });
+
+  save();
+  res.json({ ok: true });
+});
+
+// PRIVATE MESSAGES
+
+app.get('/api/messages/:id', auth, (req, res) => {
+  const otherId = req.params.id;
+
+  const messages = db.messages.filter(m =>
+    (m.from === req.user.id && m.to === otherId) ||
+    (m.from === otherId && m.to === req.user.id)
+  );
+
+  res.json(messages.slice(-300));
+});
+
+app.post('/api/messages/:id/read', auth, (req, res) => {
+  const otherId = req.params.id;
+
+  db.messages.forEach(m => {
+    if (m.from === otherId && m.to === req.user.id) {
+      m.read = true;
+      m.readAt = Date.now();
+    }
+  });
+
+  save();
+
+  io.to('user:' + otherId).emit('messages-read', {
+    by: req.user.id
+  });
+
+  res.json({ ok: true });
+});
+
+// CHAT LIST
+
+app.get('/api/chats', auth, (req, res) => {
+  const contacts = new Map();
+
+  db.messages.forEach(m => {
+    let otherId = null;
+
+    if (m.from === req.user.id) otherId = m.to;
+    if (m.to === req.user.id) otherId = m.from;
+
+    if (!otherId) return;
+
+    const previous = contacts.get(otherId);
+
+    if (!previous || m.createdAt > previous.createdAt) {
+      contacts.set(otherId, m);
+    }
+  });
+
+  const result = [];
+
+  for (const [otherId, lastMessage] of contacts) {
+    const user = db.users.find(u => u.id === otherId);
+    if (!user) continue;
+
+    const unread = db.messages.filter(m =>
+      m.from === otherId &&
+      m.to === req.user.id &&
+      !m.read
+    ).length;
+
+    result.push({
+      ...pub(user),
+      online: isOnline(otherId),
+      unread,
+      lastMessage
+    });
+  }
+
+  result.sort((a, b) =>
+    b.lastMessage.createdAt - a.lastMessage.createdAt
+  );
+
+  res.json(result);
+});
+
+// GLOBAL CHAT
+
+app.get('/api/global', auth, (req, res) => {
+  res.json(db.global.slice(-150));
+});
+
+// STORIES
+
+app.get('/api/stories', auth, (req, res) => {
+  const limit = Date.now() - 24 * 60 * 60 * 1000;
+
+  res.json(
+    db.stories
+      .filter(s => s.createdAt > limit)
+      .map(s => ({
+        ...s,
+        user: pub(db.users.find(u => u.id === s.userId))
+      }))
+  );
+});
+
+app.post('/api/stories', auth, (req, res) => {
+  const url = String(req.body.url || '');
+  const type = req.body.type === 'video' ? 'video' : 'image';
+
+  if (!url.startsWith('/uploads/')) {
+    return res.status(400).json({ error: 'Story fayli noto‘g‘ri.' });
+  }
+
+  const story = {
+    id: uid(),
+    userId: req.user.id,
+    url,
+    type,
+    createdAt: Date.now()
+  };
+
+  db.stories.push(story);
+  save();
+
+  res.json(story);
+});
+
+// CHANGE PASSWORD
+
+app.post('/api/change-password', auth, (req, res) => {
+  const oldPassword = String(req.body.oldPassword || '');
+  const newPassword = String(req.body.newPassword || '');
+
+  if (req.user.password !== hash(oldPassword)) {
+    return res.status(400).json({ error: 'Eski parol noto‘g‘ri.' });
+  }
+
+  if (newPassword.length < 6) {
+    return res.status(400).json({ error: 'Yangi parol kamida 6 ta belgi bo‘lsin.' });
+  }
+
+  req.user.password = hash(newPassword);
+  save();
+
+  res.json({ ok: true });
+});
+
+// SOCKET.IO
+
+io.on('connection', socket => {
+  socket.on('auth', (token, ack) => {
+    const userId = sessions.get(token);
+
+    if (!userId) {
+      if (typeof ack === 'function') {
+        ack({ ok: false, error: 'Sessiya tugagan. Qayta kiring.' });
+      }
+      return;
+    }
+
+    socket.userId = userId;
+    socket.join('user:' + userId);
+
+    const wasOnline = isOnline(userId);
+
+    if (!online.has(userId)) online.set(userId, new Set());
+    online.get(userId).add(socket.id);
+
+    if (!wasOnline) {
+      io.emit('presence', { id: userId, online: true });
+    }
+
+    if (typeof ack === 'function') {
+      ack({ ok: true, userId });
+    }
+  });
+
+  socket.on('private-message', payload => {
+    if (!socket.userId) return;
+
+    const to = String(payload?.to || '');
+    const text = String(payload?.text || '').trim().slice(0, 3000);
+    const postId = payload?.postId || null;
+    const audioUrl = payload?.audioUrl || null;
+
+    const target = db.users.find(u => u.id === to);
+    if (!target || to === socket.userId) return;
+    if (!text && !postId && !audioUrl) return;
+
+    if (postId && !db.posts.some(p => p.id === postId)) return;
+
+    if (audioUrl && !String(audioUrl).startsWith('/uploads/')) return;
+
+    const message = {
+      id: uid(),
+      from: socket.userId,
+      to,
+      text,
+      postId,
+      audioUrl,
+      read: false,
+      createdAt: Date.now()
+    };
+
+    db.messages.push(message);
+    save();
+
+    io.to('user:' + socket.userId).emit('private-message', message);
+    io.to('user:' + to).emit('private-message', message);
+
+    const sender = db.users.find(u => u.id === socket.userId);
+
+    notify(
+      to,
+      socket.userId,
+      'message',
+      '@' + (sender?.username || 'user') + ' sizga xabar yubordi.'
+    );
+  });
+
+  socket.on('global-message', payload => {
+    if (!socket.userId) return;
+
+    const text = String(payload?.text || '').trim().slice(0, 1000);
+    if (!text) return;
+
+    const user = db.users.find(u => u.id === socket.userId);
+
+    const message = {
+      id: uid(),
+      userId: socket.userId,
+      username: user?.username || 'user',
+      displayName: user?.displayName || user?.username || 'user',
+      avatar: user?.avatar || '',
+      text,
+      createdAt: Date.now()
+    };
+
+    db.global.push(message);
+    db.global = db.global.slice(-500);
+    save();
+
+    io.emit('global-message', message);
+  });
+
+  socket.on('typing', payload => {
+    if (!socket.userId) return;
+
+    const to = String(payload?.to || '');
+    if (!db.users.some(u => u.id === to)) return;
+
+    io.to('user:' + to).emit('typing', {
+      from: socket.userId,
+      typing: !!payload.typing
+    });
+  });
+
+  socket.on('disconnect', () => {
+    if (!socket.userId) return;
+
+    const sockets = online.get(socket.userId);
+    if (!sockets) return;
+
+    sockets.delete(socket.id);
+
+    if (sockets.size === 0) {
+      online.delete(socket.userId);
+      io.emit('presence', {
+        id: socket.userId,
+        online: false
+      });
+    }
+  });
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+server.listen(PORT, () => {
+  console.log('ROVAGRAM server ishga tushdi: ' + PORT);
+});
