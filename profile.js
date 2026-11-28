@@ -76,7 +76,11 @@ async function renderProfile() {
         </div>
         ${own ? `
           <button class="profile-settings" id="menuToggle" aria-label="Sozlamalar">
-            <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+            <svg viewBox="0 0 24 24">
+              <circle cx="5" cy="12" r="1.5"/>
+              <circle cx="12" cy="12" r="1.5"/>
+              <circle cx="19" cy="12" r="1.5"/>
+            </svg>
           </button>
         ` : '<span></span>'}
       </div>
@@ -126,9 +130,20 @@ async function renderProfile() {
         </div>
 
         <div class="profile-stats">
-          <div><strong>${profile.posts.length}</strong><span>Postlar</span></div>
-          <div><strong>${profile.followers.length}</strong><span>Obunachilar</span></div>
-          <div><strong>${profile.following.length}</strong><span>Obunalar</span></div>
+          <button type="button" class="profile-stat">
+            <strong>${profile.posts.length}</strong>
+            <span>Postlar</span>
+          </button>
+
+          <button type="button" class="profile-stat" id="showFollowers">
+            <strong>${profile.followers.length}</strong>
+            <span>Obunachilar</span>
+          </button>
+
+          <button type="button" class="profile-stat" id="showFollowing">
+            <strong>${profile.following.length}</strong>
+            <span>Obunalar</span>
+          </button>
         </div>
 
         <div class="profile-bio">
@@ -142,12 +157,16 @@ async function renderProfile() {
             <form id="editForm">
               <label>Profil rasmi</label>
               <input type="file" id="avatarFile" accept="image/*">
+
               <label>Nickname</label>
               <input name="username" value="${esc(profile.username)}" required minlength="3">
+
               <label>Ism</label>
               <input name="displayName" value="${esc(profile.displayName || '')}">
+
               <label>Bio</label>
               <textarea name="bio" maxlength="300">${esc(profile.bio || '')}</textarea>
+
               <button class="profile-action primary-action">O‘zgarishlarni saqlash</button>
               <small id="editStatus"></small>
             </form>
@@ -187,10 +206,242 @@ async function renderProfile() {
     </section>
 
     <div class="profile-post-modal" id="postModal" hidden></div>
+    <div id="connectionsModal" hidden></div>
   `;
 
+  addProfileModalStyles();
   bindProfileEvents(own);
+  bindConnectionButtons();
 }
+
+// FOLLOWERS / FOLLOWING
+
+function bindConnectionButtons() {
+  $('#showFollowers').onclick = () => {
+    openConnections('followers');
+  };
+
+  $('#showFollowing').onclick = () => {
+    openConnections('following');
+  };
+}
+
+function openConnections(type) {
+  const modal = $('#connectionsModal');
+  const ids = type === 'followers'
+    ? profile.followers
+    : profile.following;
+
+  const heading = type === 'followers'
+    ? 'Obunachilar'
+    : 'Obunalar';
+
+  const list = ids.map(userId =>
+    users.find(u => String(u.id) === String(userId))
+  ).filter(Boolean);
+
+  modal.hidden = false;
+
+  modal.innerHTML = `
+    <div class="connections-backdrop" id="connectionsCloseBg"></div>
+
+    <section class="connections-box">
+      <header class="connections-header">
+        <h3>${heading}</h3>
+        <button id="connectionsClose" aria-label="Yopish">×</button>
+      </header>
+
+      <div class="connections-list">
+        ${list.length ? list.map(u => `
+          <button class="connection-user" data-connection-user="${esc(u.id)}">
+            <img src="${esc(img(u.avatar))}" alt="">
+            <span>
+              <b>${esc(u.displayName || u.username)}</b>
+              <small>@${esc(u.username)}</small>
+            </span>
+            <span class="connection-arrow">›</span>
+          </button>
+        `).join('') : `
+          <div class="connections-empty">
+            ${ids.length ? 'Foydalanuvchilar ro‘yxati yuklanmadi.' : 'Hozircha bu ro‘yxat bo‘sh.'}
+          </div>
+        `}
+      </div>
+    </section>
+  `;
+
+  const close = () => {
+    modal.hidden = true;
+  };
+
+  $('#connectionsClose').onclick = close;
+  $('#connectionsCloseBg').onclick = close;
+
+  modal.querySelectorAll('[data-connection-user]').forEach(button => {
+    button.onclick = () => {
+      location.href = '/profile.html?id=' +
+        encodeURIComponent(button.dataset.connectionUser);
+    };
+  });
+}
+
+function addProfileModalStyles() {
+  if ($('#connectionModalStyles')) return;
+
+  const style = document.createElement('style');
+  style.id = 'connectionModalStyles';
+
+  style.textContent = `
+    .profile-stats {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    .profile-stat {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 12px 5px;
+      border-radius: 12px;
+      font: inherit;
+      transition: background .2s;
+    }
+
+    .profile-stat:hover {
+      background: rgba(130,100,255,.1);
+    }
+
+    .profile-stat strong {
+      font-size: 21px;
+      font-weight: 800;
+    }
+
+    .profile-stat span {
+      font-size: 12px;
+      opacity: .7;
+    }
+
+    .connections-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.72);
+      backdrop-filter: blur(7px);
+      z-index: 9998;
+    }
+
+    .connections-box {
+      position: fixed;
+      z-index: 9999;
+      width: min(420px, calc(100% - 28px));
+      max-height: min(570px, 80vh);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%,-50%);
+      border: 1px solid rgba(150,150,180,.2);
+      border-radius: 20px;
+      background: var(--panel, #151522);
+      color: var(--text, #fff);
+      overflow: hidden;
+      box-shadow: 0 25px 90px rgba(0,0,0,.45);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .connections-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 17px 20px;
+      border-bottom: 1px solid rgba(150,150,180,.15);
+    }
+
+    .connections-header h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .connections-header button {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 27px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .connections-list {
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .connection-user {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px;
+      border: 0;
+      border-radius: 13px;
+      color: inherit;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .connection-user:hover {
+      background: rgba(130,100,255,.12);
+    }
+
+    .connection-user img {
+      width: 45px;
+      height: 45px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #292638;
+    }
+
+    .connection-user span:nth-child(2) {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .connection-user b {
+      font-size: 14px;
+    }
+
+    .connection-user small {
+      opacity: .65;
+      font-size: 12px;
+    }
+
+    .connection-arrow {
+      font-size: 24px;
+      opacity: .55;
+    }
+
+    .connections-empty {
+      padding: 35px 15px;
+      text-align: center;
+      opacity: .65;
+      font-size: 13px;
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+// POST TILE
 
 function postTile(p) {
   const media = p.type === 'video'
@@ -203,11 +454,13 @@ function postTile(p) {
       ${media}
       <span class="post-tile-overlay">
         ♥ ${(p.likes || []).length}
-       　▢ ${(p.comments || []).length}
+        　▢ ${(p.comments || []).length}
       </span>
     </button>
   `;
 }
+
+// PROFILE EVENTS
 
 function bindProfileEvents(own) {
   if (!own) {
@@ -243,10 +496,12 @@ function bindProfileEvents(own) {
 
     $('#themeToggle').onclick = () => {
       document.body.classList.toggle('light');
+
       localStorage.setItem(
         'rovagramTheme',
         document.body.classList.contains('light') ? 'light' : 'dark'
       );
+
       menu.hidden = true;
     };
 
@@ -261,6 +516,7 @@ function bindProfileEvents(own) {
 
     $('#shareProfile').onclick = async () => {
       const url = location.href;
+
       try {
         await navigator.clipboard.writeText(url);
         alert('Profil havolasi nusxalandi!');
@@ -283,10 +539,12 @@ function bindProfileEvents(own) {
         if (file) {
           const fd = new FormData();
           fd.append('media', file);
+
           const uploaded = await api('/api/upload', {
             method: 'POST',
             body: fd
           });
+
           avatar = uploaded.url;
         }
 
@@ -369,77 +627,101 @@ function bindProfileEvents(own) {
   });
 }
 
+// OPEN POST
+
 async function openPost(postId) {
-  const p = await api('/api/posts/' + postId);
-  const modal = $('#postModal');
+  try {
+    const p = await api('/api/posts/' + postId);
+    const modal = $('#postModal');
 
-  modal.hidden = false;
+    modal.hidden = false;
 
-  const media = p.type === 'video'
-    ? `<video class="post-modal-media" src="${esc(p.url)}" controls autoplay playsinline></video>`
-    : `<img class="post-modal-media" src="${esc(p.url)}" alt="">`;
+    const media = p.type === 'video'
+      ? `<video class="post-modal-media" src="${esc(p.url)}" controls autoplay playsinline></video>`
+      : `<img class="post-modal-media" src="${esc(p.url)}" alt="">`;
 
-  const likes = Array.isArray(p.likes) ? p.likes : [];
-  const comments = Array.isArray(p.comments) ? p.comments : [];
+    const likes = Array.isArray(p.likes) ? p.likes : [];
+    const comments = Array.isArray(p.comments) ? p.comments : [];
 
-  modal.innerHTML = `
-    <div class="post-modal-backdrop" id="closeBackdrop"></div>
-    <section class="post-modal-content">
-      <button class="post-modal-close" id="closePost">×</button>
-      <div class="post-modal-visual">${media}</div>
-      <div class="post-modal-details">
-        <div class="post-modal-author">
-          <img src="${esc(img(p.user?.avatar))}" alt="">
-          <b>@${esc(p.user?.username || 'user')}</b>
+    modal.innerHTML = `
+      <div class="post-modal-backdrop" id="closeBackdrop"></div>
+
+      <section class="post-modal-content">
+        <button class="post-modal-close" id="closePost">×</button>
+
+        <div class="post-modal-visual">${media}</div>
+
+        <div class="post-modal-details">
+          <div class="post-modal-author">
+            <img src="${esc(img(p.user?.avatar))}" alt="">
+            <b>@${esc(p.user?.username || 'user')}</b>
+          </div>
+
+          <p>${esc(p.caption || '')}</p>
+
+          <div class="post-modal-actions">
+            <button id="likePost">
+              ${likes.some(x => String(x) === String(me.id)) ? '♥' : '♡'}
+              ${likes.length}
+            </button>
+            <button id="sharePost">↗ Ulashish</button>
+          </div>
+
+          <div class="post-comments">
+            ${comments.map(c => `
+              <p><b>@${esc(c.username)}</b> ${esc(c.text)}</p>
+            `).join('') || '<span>Hozircha izoh yo‘q</span>'}
+          </div>
+
+          <form id="commentForm">
+            <input id="commentInput" placeholder="Izoh yozing..." maxlength="500" required>
+            <button class="primary-action">Yuborish</button>
+          </form>
         </div>
-        <p>${esc(p.caption || '')}</p>
-        <div class="post-modal-actions">
-          <button id="likePost">
-            ${likes.some(x => String(x) === String(me.id)) ? '♥' : '♡'}
-            ${likes.length}
-          </button>
-          <button id="sharePost">↗ Ulashish</button>
-        </div>
-        <div class="post-comments">
-          ${comments.map(c => `
-            <p><b>@${esc(c.username)}</b> ${esc(c.text)}</p>
-          `).join('') || '<span>Hozircha izoh yo‘q</span>'}
-        </div>
-        <form id="commentForm">
-          <input id="commentInput" placeholder="Izoh yozing..." maxlength="500" required>
-          <button class="primary-action">Yuborish</button>
-        </form>
-      </div>
-    </section>
-  `;
+      </section>
+    `;
 
-  const close = () => {
-    modal.hidden = true;
-  };
+    const close = () => {
+      modal.hidden = true;
+    };
 
-  $('#closePost').onclick = close;
-  $('#closeBackdrop').onclick = close;
+    $('#closePost').onclick = close;
+    $('#closeBackdrop').onclick = close;
 
-  $('#likePost').onclick = async () => {
-    await api('/api/posts/' + postId + '/like', { method: 'POST' });
-    await openPost(postId);
-  };
+    $('#likePost').onclick = async () => {
+      try {
+        await api('/api/posts/' + postId + '/like', { method: 'POST' });
+        await openPost(postId);
+      } catch (e) {
+        alert(e.message);
+      }
+    };
 
-  $('#commentForm').onsubmit = async e => {
-    e.preventDefault();
-    const text = $('#commentInput').value.trim();
-    if (!text) return;
+    $('#commentForm').onsubmit = async e => {
+      e.preventDefault();
 
-    await api('/api/posts/' + postId + '/comments', {
-      method: 'POST',
-      body: JSON.stringify({ text })
-    });
+      const text = $('#commentInput').value.trim();
+      if (!text) return;
 
-    await openPost(postId);
-  };
+      try {
+        await api('/api/posts/' + postId + '/comments', {
+          method: 'POST',
+          body: JSON.stringify({ text })
+        });
 
-  $('#sharePost').onclick = () => sharePost(p);
+        await openPost(postId);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    $('#sharePost').onclick = () => sharePost(p);
+  } catch (e) {
+    alert(e.message);
+  }
 }
+
+// SHARE POST
 
 async function sharePost(p) {
   const who = prompt('Postni qaysi foydalanuvchiga yuboramiz?');
