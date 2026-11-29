@@ -1,3 +1,4 @@
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -25,21 +26,6 @@ const defaults = {
   posts: [],
   global: [],
   stories: [],
-  notifications: [],
-  reports: [],
-  announcements: [],
-  adminLogs: [],
-  settings: {
-    banner: '',
-    announcementEnabled: true
-  }
-};
-const defaults = {
-  users: [],
-  messages: [],
-  posts: [],
-  global: [],
-  stories: [],
   notes: [],
   notifications: [],
   reports: [],
@@ -51,11 +37,14 @@ const defaults = {
   }
 };
 
-let db = defaults;
+let db = { ...defaults };
 
 try {
   if (fs.existsSync(dbFile)) {
-    db = { ...defaults, ...JSON.parse(fs.readFileSync(dbFile, 'utf8')) };
+    db = {
+      ...defaults,
+      ...JSON.parse(fs.readFileSync(dbFile, 'utf8'))
+    };
   }
 } catch (e) {
   console.error('DB xatosi:', e);
@@ -65,13 +54,16 @@ db.users ||= [];
 db.messages ||= [];
 db.posts ||= [];
 db.global ||= [];
-db.stories ||= 
+db.stories ||= [];
 db.notes ||= [];
 db.notifications ||= [];
 db.reports ||= [];
 db.announcements ||= [];
 db.adminLogs ||= [];
-db.settings ||= { banner: '', announcementEnabled: true };
+db.settings ||= {
+  banner: '',
+  announcementEnabled: true
+};
 
 function save() {
   fs.writeFileSync(dbFile, JSON.stringify(db, null, 2));
@@ -174,6 +166,8 @@ function adminLog(action, targetId = '', details = '') {
 
 function notify(userId, fromId, type, text, extra = {}) {
   if (!userId || userId === fromId) return;
+
+  db.notifications ||= [];
 
   const item = {
     id: uid(),
@@ -387,11 +381,20 @@ app.post('/api/posts', auth, (req, res) => {
 });
 
 app.get('/api/feed', auth, (req, res) => {
-  res.json(db.posts.slice().sort((a, b) => b.createdAt - a.createdAt).map(postWithUser));
+  res.json(
+    db.posts.slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(postWithUser)
+  );
 });
 
 app.get('/api/reels', auth, (req, res) => {
-  res.json(db.posts.filter(p => p.type === 'video').sort((a, b) => b.createdAt - a.createdAt).map(postWithUser));
+  res.json(
+    db.posts
+      .filter(p => p.type === 'video')
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(postWithUser)
+  );
 });
 
 app.get('/api/posts/:id', auth, (req, res) => {
@@ -426,7 +429,13 @@ app.post('/api/posts/:id/like', auth, (req, res) => {
     post.likes.splice(index, 1);
   } else {
     post.likes.push(req.user.id);
-    notify(post.userId, req.user.id, 'like', '@' + req.user.username + ' postingizga like bosdi.', { postId: post.id });
+    notify(
+      post.userId,
+      req.user.id,
+      'like',
+      '@' + req.user.username + ' postingizga like bosdi.',
+      { postId: post.id }
+    );
   }
 
   save();
@@ -453,7 +462,13 @@ app.post('/api/posts/:id/comments', auth, (req, res) => {
 
   post.comments.push(comment);
 
-  notify(post.userId, req.user.id, 'comment', '@' + req.user.username + ' postingizga izoh yozdi.', { postId: post.id });
+  notify(
+    post.userId,
+    req.user.id,
+    'comment',
+    '@' + req.user.username + ' postingizga izoh yozdi.',
+    { postId: post.id }
+  );
 
   save();
   res.json(comment);
@@ -465,7 +480,9 @@ app.post('/api/follow/:id', auth, (req, res) => {
   const target = db.users.find(u => u.id === req.params.id);
 
   if (!target) return res.status(404).json({ error: 'Foydalanuvchi topilmadi.' });
-  if (target.id === req.user.id) return res.status(400).json({ error: 'O‘zingizga obuna bo‘la olmaysiz.' });
+  if (target.id === req.user.id) {
+    return res.status(400).json({ error: 'O‘zingizga obuna bo‘la olmaysiz.' });
+  }
 
   req.user.following ||= [];
   target.followers ||= [];
@@ -487,16 +504,22 @@ app.post('/api/follow/:id', auth, (req, res) => {
   save();
   res.json({ following, followers: target.followers.length });
 });
+
 // NOTIFICATIONS
 
 app.get('/api/notifications', auth, (req, res) => {
-  res.json(db.notifications.filter(n => n.userId === req.user.id).sort((a, b) => b.createdAt - a.createdAt));
+  res.json(
+    db.notifications
+      .filter(n => n.userId === req.user.id)
+      .sort((a, b) => b.createdAt - a.createdAt)
+  );
 });
 
 app.post('/api/notifications/read', auth, (req, res) => {
   db.notifications.forEach(n => {
     if (n.userId === req.user.id) n.read = true;
   });
+
   save();
   res.json({ ok: true });
 });
@@ -577,6 +600,7 @@ app.get('/api/chats', auth, (req, res) => {
 app.get('/api/global', auth, (req, res) => {
   res.json(db.global.slice(-150));
 });
+
 // NOTES — 24 SOATLIK YOZUVLAR
 
 app.get('/api/notes', auth, (req, res) => {
@@ -588,7 +612,6 @@ app.get('/api/notes', auth, (req, res) => {
 
   const result = db.notes.map(note => {
     const user = db.users.find(u => u.id === note.userId);
-
     if (!user) return null;
 
     return {
@@ -606,23 +629,17 @@ app.post('/api/notes', auth, (req, res) => {
   const text = String(req.body.text || '').trim();
 
   if (!text) {
-    return res.status(400).json({
-      error: 'Note matni bo‘sh bo‘lmasin.'
-    });
+    return res.status(400).json({ error: 'Note matni bo‘sh bo‘lmasin.' });
   }
 
   if (text.length > 60) {
-    return res.status(400).json({
-      error: 'Note 60 ta belgidan oshmasin.'
-    });
+    return res.status(400).json({ error: 'Note 60 ta belgidan oshmasin.' });
   }
 
   db.notes ||= [];
 
   // Har bir foydalanuvchiga bittadan faol Note
-  db.notes = db.notes.filter(
-    n => n.userId !== req.user.id
-  );
+  db.notes = db.notes.filter(n => n.userId !== req.user.id);
 
   const note = {
     id: uid(),
@@ -647,14 +664,11 @@ app.post('/api/notes', auth, (req, res) => {
 
 app.delete('/api/notes/:id', auth, (req, res) => {
   const note = db.notes.find(
-    n => n.id === req.params.id &&
-         n.userId === req.user.id
+    n => n.id === req.params.id && n.userId === req.user.id
   );
 
   if (!note) {
-    return res.status(404).json({
-      error: 'Note topilmadi.'
-    });
+    return res.status(404).json({ error: 'Note topilmadi.' });
   }
 
   db.notes = db.notes.filter(n => n.id !== note.id);
@@ -670,9 +684,14 @@ app.delete('/api/notes/:id', auth, (req, res) => {
 app.get('/api/stories', auth, (req, res) => {
   const cutoff = Date.now() - 86400000;
 
-  db.stories = db.stories.filter(s => s.createdAt && s.createdAt > cutoff);
+  db.stories = db.stories.filter(
+    s => s.createdAt && s.createdAt > cutoff
+  );
 
-  const audioExtensions = ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.flac'];
+  const audioExtensions = [
+    '.mp3', '.wav', '.ogg', '.m4a',
+    '.aac', '.opus', '.flac'
+  ];
 
   const stories = db.stories.map(s => {
     const user = db.users.find(u => u.id === s.userId);
@@ -793,7 +812,11 @@ app.get('/api/admin/users', adminAuth, (req, res) => {
 // ADMIN POSTS
 
 app.get('/api/admin/posts', adminAuth, (req, res) => {
-  res.json(db.posts.slice().sort((a, b) => b.createdAt - a.createdAt).map(postWithUser));
+  res.json(
+    db.posts.slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(postWithUser)
+  );
 });
 
 // BAN / UNBAN
@@ -885,7 +908,9 @@ app.post('/api/reports', auth, (req, res) => {
 });
 
 app.get('/api/admin/reports', adminAuth, (req, res) => {
-  res.json(db.reports.slice().sort((a, b) => b.createdAt - a.createdAt));
+  res.json(
+    db.reports.slice().sort((a, b) => b.createdAt - a.createdAt)
+  );
 });
 
 app.post('/api/admin/reports/:id/resolve', adminAuth, (req, res) => {
@@ -926,7 +951,9 @@ app.get('/api/admin/search', adminAuth, (req, res) => {
 // ANNOUNCEMENTS
 
 app.get('/api/admin/announcements', adminAuth, (req, res) => {
-  res.json(db.announcements.slice().sort((a, b) => b.createdAt - a.createdAt));
+  res.json(
+    db.announcements.slice().sort((a, b) => b.createdAt - a.createdAt)
+  );
 });
 
 app.post('/api/admin/announcements', adminAuth, (req, res) => {
@@ -973,7 +1000,12 @@ app.delete('/api/admin/announcements/:id', adminAuth, (req, res) => {
 
   if (index < 0) return res.status(404).json({ error: 'E’lon topilmadi.' });
 
-  adminLog('announcement-delete', db.announcements[index].id, db.announcements[index].text);
+  adminLog(
+    'announcement-delete',
+    db.announcements[index].id,
+    db.announcements[index].text
+  );
+
   db.announcements.splice(index, 1);
   save();
 
@@ -1013,7 +1045,9 @@ app.patch('/api/admin/settings', adminAuth, (req, res) => {
 // ADMIN LOGS
 
 app.get('/api/admin/logs', adminAuth, (req, res) => {
-  res.json(db.adminLogs.slice().sort((a, b) => b.createdAt - a.createdAt));
+  res.json(
+    db.adminLogs.slice().sort((a, b) => b.createdAt - a.createdAt)
+  );
 });
 
 // ADMIN ANALYTICS
@@ -1041,6 +1075,7 @@ app.get('/api/admin/analytics', adminAuth, (req, res) => {
     }
   });
 });
+
 // SOCKET.IO
 
 io.on('connection', socket => {
@@ -1107,8 +1142,12 @@ io.on('connection', socket => {
 
     const sender = db.users.find(u => u.id === socket.userId);
 
-    notify(to, socket.userId, 'message',
-      '@' + (sender?.username || 'user') + ' sizga xabar yubordi.');
+    notify(
+      to,
+      socket.userId,
+      'message',
+      '@' + (sender?.username || 'user') + ' sizga xabar yubordi.'
+    );
   });
 
   // GLOBAL MESSAGE
@@ -1210,11 +1249,15 @@ io.on('connection', socket => {
     call.status = 'accepted';
 
     io.to('user:' + call.from).emit('call-accepted', {
-      callId, by: socket.userId, type: call.type
+      callId,
+      by: socket.userId,
+      type: call.type
     });
 
     io.to('user:' + call.to).emit('call-accepted', {
-      callId, by: socket.userId, type: call.type
+      callId,
+      by: socket.userId,
+      type: call.type
     });
   });
 
@@ -1228,7 +1271,8 @@ io.on('connection', socket => {
     if (!call || call.to !== socket.userId) return;
 
     io.to('user:' + call.from).emit('call-rejected', {
-      callId, by: socket.userId
+      callId,
+      by: socket.userId
     });
 
     clearCall(callId, 'rejected');
