@@ -4,6 +4,8 @@ const params = new URLSearchParams(location.search);
 const token = localStorage.getItem('vyroToken');
 const id = params.get('with');
 const shareId = params.get('share');
+const noteReply = params.get('noteReply');
+let noteReplySent = false;
 
 let socket;
 let me;
@@ -698,9 +700,25 @@ async function loadChat() {
         return;
       }
 
-      if (shareId) {
-        await sendSharedPost(shareId);
-      }
+     if (noteReply && !noteReplySent) {
+  const reply = noteReply.trim();
+
+  if (reply) {
+    socket.emit('private-message', {
+      to: id,
+      text: reply
+    });
+
+    noteReplySent = true;
+    history.replaceState(
+      {},
+      '',
+      '/chat.html?with=' + encodeURIComponent(id)
+    );
+  }
+} else if (shareId) {
+  await sendSharedPost(shareId);
+}
     });
   });
 
