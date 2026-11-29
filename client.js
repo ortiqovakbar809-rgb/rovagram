@@ -1,4 +1,3 @@
-
 const $ = s => document.querySelector(s);
 const token = () => localStorage.getItem('vyroToken');
 
@@ -201,6 +200,10 @@ function navigate(view) {
   (actions[view] || home)();
 }
 
+function title(t) {
+  $('#pageTitle').textContent = t;
+}
+
 function ensureNavigation() {
   const sidebar = $('.sidebar');
   if (!sidebar) return;
@@ -295,10 +298,6 @@ function setupNavigationHandlers() {
       createPost();
     };
   }
-}
-
-function title(t) {
-  $('#pageTitle').textContent = t;
 }
 
 // HOME
@@ -420,7 +419,7 @@ async function loadFeed() {
     if (!f) return;
 
     f.innerHTML = feedCache.map(postHTML).join('') ||
-      '<div class="empty panel">Hozircha postlar yo‘q. Post joylang!</div>';
+      '<div class="empty panel">Postlar yo‘q. Post joylang!</div>';
 
     f.querySelectorAll('[data-like]').forEach(b => {
       b.onclick = async () => {
@@ -449,6 +448,10 @@ async function loadFeed() {
           encodeURIComponent(b.dataset.user);
       };
     });
+
+    // POST VIEW HISOBLASH
+    observePostViews(f);
+
   } catch (e) {
     if ($('#feed')) {
       $('#feed').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
@@ -462,7 +465,7 @@ function postHTML(p) {
     : `<img class="feed-media" src="${esc(p.url)}" loading="lazy">`;
 
   return `
-    <article class="feed-card panel">
+    <article class="feed-card panel" data-view-post="${esc(p.id)}">
       <button class="feed-author" data-user="${esc(p.user?.id || '')}">
         <img src="${esc(img(p.user?.avatar))}">
         <span>
@@ -479,16 +482,84 @@ function postHTML(p) {
         <button class="small-btn" data-like="${esc(p.id)}">
           ♥ ${p.likes?.length || 0}
         </button>
+
         <button class="small-btn" data-comment="${esc(p.id)}">
           Comment · ${p.comments?.length || 0}
         </button>
+
         <button class="small-btn" data-share="${esc(p.id)}">
           ↗ Uzatish
         </button>
+
+        <span class="post-views" title="Ko'rishlar">
+          <svg viewBox="0 0 24 24" width="18" height="18"
+            fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+
+          <span data-view-count="${esc(p.id)}">
+            ${p.viewsCount || 0}
+          </span>
+        </span>
       </div>
     </article>
   `;
 }
+
+// POST VIEWS OBSERVER
+
+function observePostViews(container) {
+  if (!container) return;
+
+  const cards = container.querySelectorAll('[data-view-post]');
+
+  if (!('IntersectionObserver' in window)) {
+    cards.forEach(card => countPostView(card));
+    return;
+  }
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+
+      const card = entry.target;
+
+      observer.unobserve(card);
+      countPostView(card);
+    });
+  }, {
+    threshold: 0.5
+  });
+
+  cards.forEach(card => observer.observe(card));
+}
+
+async function countPostView(card) {
+  if (card.dataset.viewCounted === '1') return;
+
+  card.dataset.viewCounted = '1';
+
+  const postId = card.dataset.viewPost;
+
+  try {
+    const result = await api(
+      '/api/posts/' + encodeURIComponent(postId) + '/view',
+      { method:'POST' }
+    );
+
+    const count = card.querySelector('[data-view-count]');
+
+    if (count) {
+      count.textContent = result.viewsCount;
+    }
+  } catch (e) {
+    card.dataset.viewCounted = '0';
+    console.error('Post view xatosi:', e.message);
+  }
+}
+
+// COMMENT
 
 async function commentPost(id) {
   const text = prompt('Izoh:');
@@ -558,6 +629,7 @@ async function sharePost(id) {
           '&share=' + encodeURIComponent(id);
       };
     });
+
   } catch (e) {
     alert(e.message);
   }
@@ -647,6 +719,7 @@ function createPost() {
       status.textContent = 'Post muvaffaqiyatli joylandi!';
       setActiveNav('home');
       home();
+
     } catch (e) {
       status.textContent = e.message;
     } finally {
@@ -700,9 +773,11 @@ async function loadReels() {
             <button data-reel-like="${esc(p.id)}">
               ♥ ${(p.likes || []).length}
             </button>
+
             <button data-reel-comment="${esc(p.id)}">
               Izoh ${(p.comments || []).length}
             </button>
+
             <button data-reel-share="${esc(p.id)}">
               Ulashish
             </button>
@@ -739,6 +814,7 @@ async function loadReels() {
     box.querySelectorAll('[data-reel-share]').forEach(b => {
       b.onclick = () => sharePost(b.dataset.reelShare);
     });
+
   } catch (e) {
     box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
   }
@@ -786,6 +862,7 @@ async function loadUsers(q = '') {
           encodeURIComponent(b.dataset.openUser);
       };
     });
+
   } catch (e) {
     if ($('#peopleGrid')) {
       $('#peopleGrid').textContent = e.message;
@@ -828,6 +905,7 @@ async function chats() {
         <i class="${x.online ? 'online-dot' : ''}"></i>
       </a>
     `).join('') || '<div class="empty">Hali shaxsiy chat yo‘q</div>';
+
   } catch (e) {
     if ($('#chatList')) {
       $('#chatList').textContent = e.message;
@@ -849,6 +927,7 @@ function globalChat() {
 
       <form class="composer" id="globalForm">
         <input id="globalInput" placeholder="Global chatga yozing..." maxlength="1000" autocomplete="off">
+
         <button class="primary" id="globalSend" type="submit" aria-label="Yuborish">
           <svg viewBox="0 0 24 24" width="20" height="20">
             <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
