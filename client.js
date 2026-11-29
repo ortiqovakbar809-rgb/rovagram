@@ -114,22 +114,28 @@ async function boot() {
   }
 }
 
-// AUTH
+// LANDING
 
 function showLanding() {
   if ($('#landing')) $('#landing').hidden = false;
+
   $('#auth').hidden = true;
   $('#app').hidden = true;
 
   document.querySelectorAll('[data-open-auth]').forEach(btn => {
-    btn.onclick = () => showAuth(btn.dataset.openAuth);
+    btn.onclick = () => {
+      showAuth(btn.dataset.openAuth);
+    };
   });
 }
+
+// AUTH
 
 function showAuth(selectedMode = 'login') {
   mode = selectedMode;
 
   if ($('#landing')) $('#landing').hidden = true;
+
   $('#auth').hidden = false;
   $('#app').hidden = true;
 
@@ -162,10 +168,12 @@ function showAuth(selectedMode = 'login') {
       });
 
       const d = await r.json();
+
       if (!r.ok) throw Error(d.error || 'Xatolik');
 
       localStorage.setItem('vyroToken', d.token);
       location.href = '/';
+
     } catch (x) {
       $('#authError').textContent = x.message;
     }
@@ -176,6 +184,7 @@ function showAuth(selectedMode = 'login') {
 
 function showApp() {
   $('#auth').hidden = true;
+  $('#landing').hidden = true;
   $('#app').hidden = false;
 
   $('#myName').textContent = '@' + me.username;
