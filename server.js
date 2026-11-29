@@ -667,7 +667,9 @@ app.get('/api/stories', auth, (req, res) => {
 
 app.post('/api/stories', auth, (req, res) => {
   const url = String(req.body.url || '').trim();
-  const requestedType = String(req.body.type || '');
+  const type = ['image', 'video', 'audio'].includes(req.body.type)
+    ? req.body.type
+    : 'image';
 
   if (!url.startsWith('/uploads/')) {
     return res.status(400).json({
@@ -679,22 +681,10 @@ app.post('/api/stories', auth, (req, res) => {
   const filePath = path.join(UP, filename);
 
   if (!fs.existsSync(filePath)) {
-    return res.status(404).json({
+    return res.status(400).json({
       error: 'Story fayli topilmadi.'
     });
   }
-
-  const ext = path.extname(filename).toLowerCase();
-
-  const audioExtensions = [
-    '.mp3', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.flac'
-  ];
-
-  const type = audioExtensions.includes(ext)
-    ? 'audio'
-    : requestedType === 'video'
-      ? 'video'
-      : 'image';
 
   const story = {
     id: uid(),
@@ -712,7 +702,6 @@ app.post('/api/stories', auth, (req, res) => {
     user: pub(req.user)
   });
 });
-
 
   // Story egasini topish va storylarni tartiblash
   const stories = db.stories
