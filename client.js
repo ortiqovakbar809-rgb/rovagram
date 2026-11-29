@@ -1857,3 +1857,73 @@ rvObserver.observe(document.body, {
 document.addEventListener('DOMContentLoaded', rvInitialize);
 
 window.addEventListener('load', rvInitialize);
+/* ROVAGRAM MULTI LANGUAGE FIX */
+
+const translations = {
+  uz: {
+    home: "Bosh sahifa",
+    reels: "Reels",
+    messages: "Xabarlar",
+    profile: "Profil",
+    search: "Qidirish",
+    login: "Kirish",
+    register: "Ro‘yxatdan o‘tish",
+    settings: "Sozlamalar"
+  },
+  ru: {
+    home: "Главная",
+    reels: "Рилс",
+    messages: "Сообщения",
+    profile: "Профиль",
+    search: "Поиск",
+    login: "Войти",
+    register: "Регистрация",
+    settings: "Настройки"
+  },
+  en: {
+    home: "Home",
+    reels: "Reels",
+    messages: "Messages",
+    profile: "Profile",
+    search: "Search",
+    login: "Login",
+    register: "Sign up",
+    settings: "Settings"
+  }
+};
+
+function setLanguage(lang) {
+  if (!translations[lang]) return;
+
+  localStorage.setItem("rovagramLanguage", lang);
+
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const key = el.dataset.i18n;
+
+    if (translations[lang][key]) {
+      el.textContent = translations[lang][key];
+    }
+  });
+
+  document.querySelectorAll("[data-language]").forEach(btn => {
+    btn.classList.toggle(
+      "active",
+      btn.dataset.language === lang
+    );
+  });
+}
+
+function loadLanguage() {
+  const lang = localStorage.getItem("rovagramLanguage") || "uz";
+  setLanguage(lang);
+}
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-language]");
+
+  if (btn) {
+    setLanguage(btn.dataset.language);
+  }
+});
+
+loadLanguage();
