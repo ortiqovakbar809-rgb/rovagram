@@ -294,14 +294,24 @@ app.patch('/api/profile', auth, (req, res) => {
 app.post('/api/upload', auth, upload.single('media'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({
-      error: 'Fayl yuklanmadi yoki formati noto‘g‘ri.'
+      error: 'Fayl yuklanmadi. Rasm yoki video tanlang.'
+    });
+  }
+
+  const fileUrl = '/uploads/' + req.file.filename;
+  const filePath = path.join(UP, req.file.filename);
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(500).json({
+      error: 'Yuklangan fayl serverda topilmadi.'
     });
   }
 
   res.json({
-    url: '/uploads/' + req.file.filename,
+    url: fileUrl,
     mimetype: req.file.mimetype,
-    size: req.file.size
+    size: req.file.size,
+    filename: req.file.filename
   });
 });
 
@@ -313,13 +323,24 @@ app.post('/api/posts', auth, (req, res) => {
   const type = req.body.type === 'video' ? 'video' : 'image';
 
   if (!url.startsWith('/uploads/')) {
-    return res.status(400).json({ error: 'Media fayl noto‘g‘ri.' });
+    return res.status(400).json({
+      error: 'Media manzili noto‘g‘ri.'
+    });
+  }
+
+  const filename = path.basename(url);
+  const filePath = path.join(UP, filename);
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({
+      error: 'Media fayli serverda topilmadi.'
+    });
   }
 
   const post = {
     id: uid(),
     userId: req.user.id,
-    url,
+    url: '/uploads/' + filename,
     caption,
     type,
     likes: [],
