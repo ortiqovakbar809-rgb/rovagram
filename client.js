@@ -541,23 +541,25 @@ async function loadFeed() {
 }
 
 function postHTML(p) {
+  const url = esc(p.url || '');
   const media = p.type === 'video'
-    ? `<video class="feed-media" src="${esc(p.url)}" controls playsinline></video>`
-    : `<img class="feed-media" src="${esc(p.url)}" loading="lazy">`;
+    ? `<video class="feed-media" src="${url}" controls playsinline preload="metadata"></video>`
+    : `<img class="feed-media" src="${url}" loading="lazy" alt="Post rasmi">`;
 
   return `
     <article class="feed-card panel" data-view-post="${esc(p.id)}">
 
       <button class="feed-author" data-user="${esc(p.user?.id || '')}">
-        <img src="${esc(img(p.user?.avatar))}">
-
+        <img src="${esc(img(p.user?.avatar))}" alt="">
         <span>
           <b>${esc(p.user?.displayName || p.user?.username || 'user')}</b>
           <small>@${esc(p.user?.username || 'user')}</small>
         </span>
       </button>
 
-      ${media}
+      <div class="feed-media-wrap">
+        ${media}
+      </div>
 
       <p class="caption">${esc(p.caption || '')}</p>
 
