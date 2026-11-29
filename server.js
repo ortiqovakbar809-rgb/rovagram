@@ -808,6 +808,16 @@ app.get('/api/admin/users', adminAuth, (req, res) => {
   );
 });
 
+app.get('/api/admin/posts', adminAuth, (req, res) => {
+  res.json(
+    db.posts
+      .slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(postWithUser)
+  );
+});
+
+
 app.post('/api/admin/users/:id/ban', adminAuth, (req, res) => {
   const user = db.users.find(u => u.id === req.params.id);
 
