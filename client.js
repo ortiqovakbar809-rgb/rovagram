@@ -1077,10 +1077,40 @@ async function chats() {
   title('Chatlar');
 
   $('#view').innerHTML = `
+    <section class="notes-section">
+      <div class="notes-heading">
+        <div>
+          <h3>Notes</h3>
+          <p>24 soatlik qisqa yozuvlar</p>
+        </div>
+
+        <button class="small-btn" id="addNote">
+          + Note yozish
+        </button>
+      </div>
+
+      <div class="notes-list" id="notesList">
+        <div class="empty">Notes yuklanmoqda...</div>
+      </div>
+    </section>
+
+    <h3 class="chat-section-title">Xabarlar</h3>
+
     <div id="chatList" class="chat-list">
       <div class="empty">Chatlar yuklanmoqda...</div>
     </div>
   `;
+
+  $('#addNote').onclick = createNote;
+
+  await loadNotes();
+
+  if (socket) {
+    socket.off('notes-updated');
+    socket.on('notes-updated', () => {
+      if ($('#notesList')) loadNotes();
+    });
+  }
 
   try {
     const list = await api('/api/chats');
@@ -1116,7 +1146,6 @@ async function chats() {
         }
 
         <i class="${x.online ? 'online-dot' : ''}"></i>
-
       </a>
     `).join('') ||
       '<div class="empty">Hali shaxsiy chat yo‘q</div>';
@@ -1125,6 +1154,107 @@ async function chats() {
     if ($('#chatList')) {
       $('#chatList').textContent = e.message;
     }
+  }
+}
+
+async function loadNotes() {
+  const box = $('#notesList');
+  if (!box) return;
+
+  try {
+    const notes = await api('/api/notes');
+
+    if (!$('#notesList')) return;
+
+    box.innerHTML = `
+      <button class="note-card note-create"
+        id="noteCreateCard">
+        <img src="${esc(img(me.avatar))}">
+        <span>+ Note qo‘shish</span>
+      </button>
+
+      ${notes.map(n => `
+        <button class="note-card"
+          data-note-id="${esc(n.id)}"
+          data-note-user="${esc(n.userId)}">
+
+          <img src="${esc(img(n.user?.avatar))}">
+
+          <span>
+            <b>@${esc(n.user?.username || 'user')}</b>
+            <small>${esc(n.text)}</small>
+          </span>
+
+          ${n.mine ? '<i>O‘zingizniki</i>' : ''}
+        </button>
+      `).join('')}
+    `;
+
+    $('#noteCreateCard').onclick = createNote;
+
+    box.querySelectorAll('[data-note-id]').forEach(b => {
+      b.onclick = () => openNote(b.dataset.noteId);
+    });
+
+  } catch (e) {
+    box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+async function createNote() {
+  const text = prompt('Note matnini yozing (60 ta belgigacha):');
+
+  if (!text?.trim()) return;
+
+  try {
+    await api('/api/notes', {
+      method: 'POST',
+      body: JSON.stringify({ text: text.trim() })
+    });
+
+    await loadNotes();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function openNote(id) {
+  try {
+    const notes = await api('/api/notes');
+    const note = notes.find(n => n.id === id);
+
+    if (!note) {
+      alert('Note topilmadi yoki muddati tugagan.');
+      return;
+    }
+
+    if (note.mine) {
+      if (confirm('O‘z Note’ingizni o‘chirmoqchimisiz?')) {
+        await api('/api/notes/' + id, {
+          method: 'DELETE'
+        });
+
+        await loadNotes();
+      }
+
+      return;
+    }
+
+    const answer = prompt(
+      '@' + note.user.username + ': ' + note.text +
+      '\\n\\nJavob yozish uchun matn kiriting:'
+    );
+
+    if (!answer?.trim()) return;
+
+    location.href =
+      '/chat.html?with=' +
+      encodeURIComponent(note.userId) +
+      '&noteReply=' +
+      encodeURIComponent(answer.trim());
+
+  } catch (e) {
+    alert(e.message);
   }
 }
 
