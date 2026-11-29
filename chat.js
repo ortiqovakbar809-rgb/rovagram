@@ -13,6 +13,21 @@ let recorder = null;
 let audioChunks = [];
 let recording = false;
 
+/* CALL VARIABLES */
+
+let callId = null;
+let callType = 'audio';
+let peer = null;
+let localStream = null;
+let remoteStream = null;
+let incoming = false;
+let isCaller = false;
+let accepted = false;
+let muted = false;
+let cameraOff = false;
+let pendingOffer = null;
+let pendingCandidates = [];
+
 const api = async (url, options = {}) => {
   const headers = {
     ...(options.headers || {}),
@@ -43,6 +58,8 @@ const time = date => new Date(date).toLocaleTimeString('uz-UZ', {
   minute: '2-digit'
 });
 
+/* STYLES */
+
 function addChatStyles() {
   if ($('#chatExtraStyles')) return;
 
@@ -56,16 +73,19 @@ function addChatStyles() {
       justify-content:space-between;
       gap:12px;
     }
+
     .chat-status {
       color:#35d68a;
       font-size:11px;
       margin-top:4px;
     }
+
     .chat-tools {
       display:flex;
       align-items:center;
       gap:8px;
     }
+
     .chat-tools button {
       border:1px solid var(--line);
       background:#201a34;
@@ -74,14 +94,17 @@ function addChatStyles() {
       border-radius:11px;
       cursor:pointer;
     }
+
     .chat-tools button:hover {
       border-color:#9872ff;
     }
+
     .voice-player {
       width:min(260px,100%);
       display:block;
       margin-top:6px;
     }
+
     .shared-media video,.shared-media img {
       width:100%;
       max-height:260px;
@@ -89,39 +112,229 @@ function addChatStyles() {
       border-radius:10px;
       background:#05060c;
     }
+
     .typing-indicator {
       color:#a78bfa;
       font-size:12px;
       padding:0 18px 8px;
     }
+
     .message-status {
       font-size:10px;
       opacity:.7;
       text-align:right;
       margin-top:5px;
     }
+
     .recording-active {
       background:#9d3150!important;
       border-color:#ff7898!important;
       animation:recordPulse 1s infinite alternate;
     }
+
     @keyframes recordPulse {
       from {box-shadow:0 0 0 #ff4b7a00}
       to {box-shadow:0 0 15px #ff4b7a88}
     }
+
     .chat-empty {
       text-align:center;
       color:var(--muted);
       padding:30px;
     }
+
+    /* CALL UI */
+
+    #rovCallOverlay {
+      position:fixed;
+      inset:0;
+      z-index:99999;
+      background:rgba(5,5,12,.96);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:15px;
+    }
+
+    .rov-call-window {
+      width:min(650px,100%);
+      min-height:400px;
+      background:#11111c;
+      border:1px solid #30294a;
+      border-radius:24px;
+      padding:20px;
+      color:white;
+      display:flex;
+      flex-direction:column;
+      gap:20px;
+    }
+
+    .rov-call-top {
+      text-align:center;
+    }
+
+    .rov-call-top h2 {
+      margin:0 0 8px;
+    }
+
+    #rovCallStatus {
+      color:#a78bfa;
+      font-size:14px;
+    }
+
+    .rov-call-videos {
+      position:relative;
+      min-height:280px;
+      background:#070710;
+      border-radius:18px;
+      overflow:hidden;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    #rovRemoteVideo {
+      width:100%;
+      height:100%;
+      max-height:450px;
+      object-fit:contain;
+      display:none;
+    }
+
+    #rovLocalVideo {
+      position:absolute;
+      right:12px;
+      bottom:12px;
+      width:120px;
+      height:160px;
+      object-fit:cover;
+      background:#222;
+      border:2px solid #6651a7;
+      border-radius:14px;
+      display:none;
+    }
+
+    #rovCallAvatar {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:white;
+      text-align:center;
+      font-size:18px;
+      padding:20px;
+    }
+
+    #rovCallAvatar img {
+      width:85px;
+      height:85px;
+      object-fit:cover;
+      border-radius:50%;
+    }
+
+    .rov-call-controls {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-wrap:wrap;
+      gap:15px;
+    }
+
+    .rov-call-controls button {
+      width:58px;
+      height:58px;
+      border:1px solid #39314f;
+      border-radius:50%;
+      background:#252139;
+      color:white;
+      font-size:22px;
+      cursor:pointer;
+    }
+
+    .rov-call-controls button:hover {
+      border-color:#9b80ff;
+    }
+
+    #rovEndCall {
+      background:#d83d55;
+      border-color:#d83d55;
+    }
+
+    #rovAcceptCall {
+      background:#26a269;
+      border-color:#26a269;
+    }
+
     @media(max-width:600px) {
       .chat-tools button {padding:10px}
       .chat-shell {height:calc(100vh - 90px)}
+      .rov-call-window {min-height:350px}
+      .rov-call-videos {min-height:250px}
+      #rovLocalVideo {width:90px;height:125px}
     }
   `;
 
   document.head.append(style);
 }
+
+/* CREATE CALL INTERFACE */
+
+function createCallUI() {
+  if ($('#rovCallOverlay')) return;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'rovCallOverlay';
+
+  overlay.innerHTML = `
+    <div class="rov-call-window">
+
+      <div class="rov-call-top">
+        <h2 id="rovCallTitle">ROVAGRAM Call</h2>
+        <div id="rovCallStatus">Qo'ng'iroq...</div>
+      </div>
+
+      <div class="rov-call-videos">
+
+        <div id="rovCallAvatar">
+          <div>
+            <img src="/logo.png" alt="">
+            <p id="rovCallName">ROVAGRAM</p>
+          </div>
+        </div>
+
+        <video id="rovRemoteVideo" autoplay playsinline></video>
+        <video id="rovLocalVideo" autoplay muted playsinline></video>
+
+      </div>
+
+      <div class="rov-call-controls">
+
+        <button id="rovMute" title="Mikrofon">🎙</button>
+
+        <button id="rovCamera" title="Kamera">📷</button>
+
+        <button id="rovAcceptCall" title="Qabul qilish">✓</button>
+
+        <button id="rovRejectCall" title="Rad etish">✕</button>
+
+        <button id="rovEndCall" title="Tugatish">📞</button>
+
+      </div>
+
+    </div>
+  `;
+
+  document.body.append(overlay);
+
+  $('#rovAcceptCall').onclick = acceptCall;
+  $('#rovRejectCall').onclick = rejectCall;
+  $('#rovEndCall').onclick = endCall;
+  $('#rovMute').onclick = toggleMute;
+  $('#rovCamera').onclick = toggleCamera;
+
+  resetCallUI();
+}
+
+/* CHAT TOOLS */
 
 function addChatTools() {
   const composer = $('#composer');
@@ -148,6 +361,7 @@ function addChatTools() {
   status.id = 'typingIndicator';
   status.className = 'typing-indicator';
   status.hidden = true;
+
   composer.parentNode.insertBefore(status, composer);
 }
 
@@ -161,8 +375,10 @@ function showTyping(text) {
 
 function scrollBottom() {
   const messages = $('#messages');
-  messages.scrollTop = messages.scrollHeight;
+  if (messages) messages.scrollTop = messages.scrollHeight;
 }
+
+/* CHAT */
 
 async function loadChat() {
   if (!token || !id) {
@@ -171,6 +387,7 @@ async function loadChat() {
   }
 
   addChatStyles();
+  createCallUI();
 
   me = await api('/api/me');
   profile = await api('/api/profile/' + encodeURIComponent(id));
@@ -186,7 +403,17 @@ async function loadChat() {
         </small>
       </span>
     </a>
+
+    <div class="chat-tools">
+      <button type="button" id="chatAudioCall" title="Audio qo'ng'iroq">☎</button>
+      <button type="button" id="chatVideoCall" title="Video qo'ng'iroq">▣</button>
+    </div>
   `;
+
+  $('#rovCallName').textContent = profile.displayName || profile.username;
+
+  $('#chatAudioCall').onclick = () => startCall('audio');
+  $('#chatVideoCall').onclick = () => startCall('video');
 
   const messages = await api('/api/messages/' + encodeURIComponent(id));
 
@@ -281,6 +508,8 @@ async function loadChat() {
       typing: false
     });
   });
+
+  setupCalls();
 }
 
 async function sendSharedPost(postId) {
@@ -351,6 +580,8 @@ async function render(message) {
   $('#messages').append(item);
   scrollBottom();
 }
+
+/* VOICE MESSAGE */
 
 async function toggleRecording() {
   const button = $('#voiceButton');
@@ -427,11 +658,422 @@ async function toggleRecording() {
     recording = true;
     button.textContent = '■';
     button.classList.add('recording-active');
+
     toast('Ovoz yozilmoqda. Tugatish uchun ■ ni bosing.');
   } catch (e) {
     toast('Mikrofonga ruxsat berilmadi.');
   }
 }
+
+/* CALLS */
+
+function setupCalls() {
+  if (!socket) return;
+
+  socket.on('call-started', data => {
+    callId = data.callId;
+    isCaller = true;
+    callStatus('Qo‘ng‘iroq qilinmoqda...');
+  });
+
+  socket.on('incoming-call', data => {
+    if (callId) {
+      socket.emit('call-reject', { callId: data.callId });
+      return;
+    }
+
+    callId = data.callId;
+    callType = data.type || 'audio';
+    incoming = true;
+    isCaller = false;
+    accepted = false;
+
+    showCall();
+
+    callTitle();
+
+    $('#rovCallStatus').textContent = 'Kiruvchi qo‘ng‘iroq';
+    $('#rovAcceptCall').style.display = 'inline-flex';
+    $('#rovRejectCall').style.display = 'inline-flex';
+    $('#rovEndCall').style.display = 'none';
+    $('#rovMute').style.display = 'none';
+    $('#rovCamera').style.display = 'none';
+  });
+
+  socket.on('call-accepted', async data => {
+    if (data.callId !== callId) return;
+
+    accepted = true;
+
+    $('#rovAcceptCall').style.display = 'none';
+    $('#rovRejectCall').style.display = 'none';
+
+    if (isCaller) {
+      try {
+        await startMedia();
+        createPeer();
+        addTracks();
+
+        showControls();
+        callStatus('Ulanmoqda...');
+
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+
+        socket.emit('webrtc-offer', {
+          callId,
+          offer: peer.localDescription
+        });
+      } catch (e) {
+        console.error(e);
+        toast('Mikrofon yoki kamera ishlamadi.');
+        endCall();
+      }
+    } else {
+      showControls();
+      callStatus('Ulanmoqda...');
+    }
+  });
+
+  socket.on('webrtc-offer', async data => {
+    if (data.callId !== callId) return;
+
+    pendingOffer = data.offer;
+
+    if (!peer || !accepted) return;
+
+    await processOffer(data.offer);
+  });
+
+  socket.on('webrtc-answer', async data => {
+    if (!peer || data.callId !== callId) return;
+
+    try {
+      await peer.setRemoteDescription(data.answer);
+      await flushCandidates();
+    } catch (e) {
+      console.error('Answer error:', e);
+    }
+  });
+
+  socket.on('webrtc-ice', async data => {
+    if (data.callId !== callId || !data.candidate) return;
+
+    if (!peer || !peer.remoteDescription) {
+      pendingCandidates.push(data.candidate);
+      return;
+    }
+
+    try {
+      await peer.addIceCandidate(data.candidate);
+    } catch (e) {
+      console.error('ICE error:', e);
+    }
+  });
+
+  socket.on('call-rejected', () => {
+    callStatus('Qo‘ng‘iroq rad etildi');
+    cleanupCall();
+  });
+
+  socket.on('call-ended', () => {
+    cleanupCall();
+  });
+
+  socket.on('call-busy', () => {
+    toast('Foydalanuvchi band.');
+    cleanupCall();
+  });
+}
+
+function callTitle() {
+  $('#rovCallTitle').textContent =
+    callType === 'video' ? 'Video qo‘ng‘iroq' : 'Audio qo‘ng‘iroq';
+}
+
+function callStatus(text) {
+  const el = $('#rovCallStatus');
+  if (el) el.textContent = text;
+}
+
+function showCall() {
+  $('#rovCallOverlay').style.display = 'flex';
+}
+
+function hideCall() {
+  $('#rovCallOverlay').style.display = 'none';
+}
+
+function resetCallUI() {
+  if (!$('#rovCallOverlay')) return;
+
+  $('#rovCallOverlay').style.display = 'none';
+  $('#rovRemoteVideo').style.display = 'none';
+  $('#rovLocalVideo').style.display = 'none';
+  $('#rovCallAvatar').style.display = 'flex';
+
+  $('#rovAcceptCall').style.display = 'none';
+  $('#rovRejectCall').style.display = 'none';
+  $('#rovEndCall').style.display = 'none';
+  $('#rovMute').style.display = 'none';
+  $('#rovCamera').style.display = 'none';
+
+  $('#rovMute').textContent = '🎙';
+  $('#rovCamera').textContent = '📷';
+}
+
+async function startCall(type) {
+  if (callId) {
+    toast('Hozir qo‘ng‘iroq davom etmoqda.');
+    return;
+  }
+
+  callType = type;
+  isCaller = true;
+  incoming = false;
+  accepted = false;
+
+  callTitle();
+
+  showCall();
+
+  callStatus('Qo‘ng‘iroq qilinmoqda...');
+  $('#rovCallAvatar').style.display = 'flex';
+  $('#rovEndCall').style.display = 'inline-flex';
+
+  socket.emit('call-user', {
+    to: id,
+    type
+  });
+}
+
+async function startMedia() {
+  if (localStream) return;
+
+  localStream = await navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: callType === 'video'
+  });
+
+  if (callType === 'video') {
+    const video = $('#rovLocalVideo');
+    video.srcObject = localStream;
+    video.style.display = 'block';
+  }
+}
+
+function createPeer() {
+  if (peer) return peer;
+
+  peer = new RTCPeerConnection({
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' }
+    ]
+  });
+
+  remoteStream = new MediaStream();
+
+  const remoteVideo = $('#rovRemoteVideo');
+  remoteVideo.srcObject = remoteStream;
+
+  peer.ontrack = event => {
+    event.streams[0].getTracks().forEach(track => {
+      if (!remoteStream.getTracks().some(t => t.id === track.id)) {
+        remoteStream.addTrack(track);
+      }
+    });
+
+    remoteVideo.srcObject = remoteStream;
+    remoteVideo.style.display = callType === 'video' ? 'block' : 'none';
+
+    $('#rovCallAvatar').style.display = 'none';
+
+    remoteVideo.play().catch(() => {});
+  };
+
+  peer.onicecandidate = event => {
+    if (event.candidate && callId) {
+      socket.emit('webrtc-ice', {
+        callId,
+        candidate: event.candidate
+      });
+    }
+  };
+
+  peer.onconnectionstatechange = () => {
+    if (!peer) return;
+
+    if (peer.connectionState === 'connected') {
+      callStatus('Ulanildi');
+    }
+
+    if (peer.connectionState === 'failed') {
+      callStatus('Aloqa muvaffaqiyatsiz');
+    }
+
+    if (peer.connectionState === 'disconnected') {
+      callStatus('Aloqa uzildi');
+    }
+  };
+
+  return peer;
+}
+
+function addTracks() {
+  if (!peer || !localStream) return;
+
+  localStream.getTracks().forEach(track => {
+    if (!peer.getSenders().some(sender => sender.track === track)) {
+      peer.addTrack(track, localStream);
+    }
+  });
+}
+
+async function processOffer(offer) {
+  if (!peer || !accepted) return;
+
+  try {
+    if (!peer.remoteDescription) {
+      await peer.setRemoteDescription(offer);
+    }
+
+    const answer = await peer.createAnswer();
+    await peer.setLocalDescription(answer);
+
+    socket.emit('webrtc-answer', {
+      callId,
+      answer: peer.localDescription
+    });
+
+    await flushCandidates();
+  } catch (e) {
+    console.error('Offer error:', e);
+  }
+}
+
+async function flushCandidates() {
+  if (!peer || !peer.remoteDescription) return;
+
+  for (const candidate of pendingCandidates) {
+    try {
+      await peer.addIceCandidate(candidate);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  pendingCandidates = [];
+}
+
+async function acceptCall() {
+  if (!callId || !incoming) return;
+
+  try {
+    await startMedia();
+
+    createPeer();
+    addTracks();
+
+    accepted = true;
+    incoming = false;
+
+    socket.emit('call-accept', { callId });
+
+    $('#rovAcceptCall').style.display = 'none';
+    $('#rovRejectCall').style.display = 'none';
+
+    showControls();
+
+    callStatus('Ulanmoqda...');
+
+    if (pendingOffer) {
+      await processOffer(pendingOffer);
+      pendingOffer = null;
+    }
+  } catch (e) {
+    console.error(e);
+    toast('Mikrofon yoki kamera ruxsati berilmadi.');
+    rejectCall();
+  }
+}
+
+function showControls() {
+  $('#rovMute').style.display = 'inline-flex';
+  $('#rovEndCall').style.display = 'inline-flex';
+
+  $('#rovCamera').style.display =
+    callType === 'video' ? 'inline-flex' : 'none';
+}
+
+function toggleMute() {
+  if (!localStream) return;
+
+  muted = !muted;
+
+  localStream.getAudioTracks().forEach(track => {
+    track.enabled = !muted;
+  });
+
+  $('#rovMute').textContent = muted ? '🔇' : '🎙';
+}
+
+function toggleCamera() {
+  if (!localStream) return;
+
+  cameraOff = !cameraOff;
+
+  localStream.getVideoTracks().forEach(track => {
+    track.enabled = !cameraOff;
+  });
+
+  $('#rovCamera').textContent = cameraOff ? '🚫' : '📷';
+}
+
+function rejectCall() {
+  if (callId) {
+    socket.emit('call-reject', { callId });
+  }
+
+  cleanupCall();
+}
+
+function endCall() {
+  if (callId) {
+    socket.emit('call-end', { callId });
+  }
+
+  cleanupCall();
+}
+
+function cleanupCall() {
+  if (peer) {
+    peer.close();
+    peer = null;
+  }
+
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+    localStream = null;
+  }
+
+  if (remoteStream) {
+    remoteStream.getTracks().forEach(track => track.stop());
+    remoteStream = null;
+  }
+
+  callId = null;
+  incoming = false;
+  isCaller = false;
+  accepted = false;
+  muted = false;
+  cameraOff = false;
+  pendingOffer = null;
+  pendingCandidates = [];
+
+  resetCallUI();
+}
+
+/* TOAST */
 
 function toast(text) {
   let el = $('#chatToast');
@@ -439,23 +1081,45 @@ function toast(text) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'chatToast';
+
     el.style.cssText = `
-      position:fixed;bottom:25px;left:50%;transform:translateX(-50%);
-      z-index:9999;background:#25213a;border:1px solid #8064c7;
-      color:white;padding:13px 20px;border-radius:13px;
+      position:fixed;
+      bottom:25px;
+      left:50%;
+      transform:translateX(-50%);
+      z-index:999999;
+      background:#25213a;
+      border:1px solid #8064c7;
+      color:white;
+      padding:13px 20px;
+      border-radius:13px;
     `;
+
     document.body.append(el);
   }
 
   el.textContent = text;
+
   clearTimeout(el._timer);
+
   el._timer = setTimeout(() => el.remove(), 2600);
 }
 
 window.addEventListener('beforeunload', () => {
-  if (recorder && recorder.state === 'recording') recorder.stop();
+  if (callId && socket) {
+    socket.emit('call-end', { callId });
+  }
+
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+  }
+
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+  }
 });
 
 loadChat().catch(e => {
-  $('#chatHead').textContent = e.message || 'Chatni ochib bo‘lmadi.';
+  const head = $('#chatHead');
+  if (head) head.textContent = e.message || 'Chatni ochib bo‘lmadi.';
 });
