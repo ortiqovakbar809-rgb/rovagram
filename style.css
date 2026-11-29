@@ -2686,3 +2686,112 @@ video {
   max-height: 650px;
   object-fit: contain;
 }
+/* ===== ROVAGRAM MEDIA & LOGO EMERGENCY FIX ===== */
+
+/* Logo hech qachon kattalashib ketmasin */
+.brand img,
+.brand-logo,
+.profile-brand img,
+.loader img {
+  width: 40px !important;
+  height: 40px !important;
+  max-width: 40px !important;
+  max-height: 40px !important;
+  object-fit: contain !important;
+  flex-shrink: 0 !important;
+}
+
+/* Feed media */
+.feed-card {
+  width: 100%;
+  overflow: hidden;
+}
+
+.feed-media-wrap {
+  width: 100%;
+  max-height: 650px;
+  overflow: hidden;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feed-card .feed-media {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 650px;
+  object-fit: contain;
+  background: #000;
+}
+
+/* Video */
+.feed-card video.feed-media {
+  width: 100%;
+  max-height: 650px;
+  height: auto;
+  object-fit: contain;
+}
+
+/* Story media */
+.story-viewer img,
+.story-viewer video,
+.story-box img,
+.story-box video {
+  width: auto;
+  height: auto;
+  max-width: 90vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+/* Avatars */
+.post-header img,
+.avatar,
+.person img,
+.chat-item img,
+.notification-card img,
+.global-message img,
+.follower-user img,
+.mini-profile img,
+.chat-profile-link img,
+.post-modal-author img {
+  width: 45px;
+  height: 45px;
+  max-width: 45px;
+  max-height: 45px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Profil avatari */
+.ig-top > img {
+  width: 130px;
+  height: 130px;
+  max-width: 130px;
+  max-height: 130px;
+  object-fit: cover;
+}
+
+/* Feed overflow protection */
+.feed-card img,
+.feed-card video {
+  max-width: 100%;
+}
+
+/* Mobil */
+@media(max-width:600px) {
+  .feed-card .feed-media {
+    max-height: 75vh;
+  }
+
+  .story-viewer img,
+  .story-viewer video,
+  .story-box img,
+  .story-box video {
+    max-width: 95vw;
+    max-height: 75vh;
+  }
+}
