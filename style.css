@@ -3027,3 +3027,67 @@ video {
   max-height: 70vh;
   object-fit: contain;
 }
+/* STORY MUSIC — LOGOTIPSIZ */
+
+.story-music-player {
+  width: min(88vw, 420px);
+  padding: 30px 22px;
+  border-radius: 22px;
+  background: #111321;
+  text-align: center;
+  color: #fff;
+}
+
+.story-music-player .music-icon {
+  width: 100px;
+  height: 100px;
+  margin: 10px auto 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #7138d5, #2588e8);
+  font-size: 55px;
+  color: white;
+}
+
+.story-music-player h3 {
+  margin: 10px 0;
+}
+
+.story-music-player p {
+  color: #aaa;
+}
+
+.story-music-player audio {
+  display: block;
+  width: 100%;
+  margin-top: 25px;
+}
+
+.story-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+}
+
+.story-content img,
+.story-content video {
+  max-width: 90vw;
+  max-height: 75vh;
+  object-fit: contain;
+  border-radius: 16px;
+}
+
+.story-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 5;
+  border: 0;
+  background: transparent;
+  color: white;
+  font-size: 32px;
+  cursor: pointer;
+}
