@@ -3325,3 +3325,91 @@ body.light .share-modal {
   background: #171a2b !important;
   color: #ffffff !important;
 }
+/* ROVAGRAM NOTES */
+
+.notes-section {
+  padding: 20px;
+  margin-bottom: 25px;
+  background: var(--panel, #111321);
+  border: 1px solid var(--line, #282b40);
+  border-radius: 20px;
+}
+
+.notes-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.notes-heading h3,
+.notes-heading p {
+  margin: 0;
+}
+
+.notes-heading p {
+  font-size: 12px;
+  opacity: .6;
+  margin-top: 5px;
+}
+
+.notes-list {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 5px 2px 12px;
+}
+
+.note-card {
+  position: relative;
+  min-width: 100px;
+  max-width: 120px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.note-card img {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  padding: 3px;
+}
+
+.note-card span {
+  width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.note-card b,
+.note-card small {
+  display: block;
+}
+
+.note-card small {
+  margin-top: 5px;
+  opacity: .7;
+  font-size: 11px;
+}
+
+.note-card i {
+  font-size: 10px;
+  opacity: .6;
+}
+
+.note-create img {
+  border-style: dashed;
+}
+
+.chat-section-title {
+  margin: 20px 5px;
+}
