@@ -54,12 +54,13 @@ async function login() {
   }
 }
 
+
 async function refreshAll() {
   try {
     const [s, u, p, r] = await Promise.all([
       api('/api/admin/stats'),
       api('/api/admin/users'),
-      api('/api/feed'),
+      api('/api/admin/posts'),
       api('/api/admin/reports')
     ]);
 
@@ -83,6 +84,7 @@ async function refreshAll() {
     $('#loginBox').classList.remove('hidden');
   }
 }
+
 
 function renderStats(s) {
   $('#stats').innerHTML = `
