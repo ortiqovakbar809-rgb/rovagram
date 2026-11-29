@@ -1687,7 +1687,7 @@ function rvTranslatePage() {
   const langButton = document.querySelector('#rvLanguage');
 
   if (langButton) {
-    langButton.value = lang.toUpperCase();
+  langButton.value = lang;
   }
 }
 
