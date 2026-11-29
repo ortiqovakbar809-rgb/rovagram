@@ -2652,3 +2652,37 @@ video {
 .feed-media-wrap img {
   max-height: 650px;
 }
+.feed-card {
+  overflow: hidden;
+  width: 100%;
+}
+
+.feed-media-wrap {
+  width: 100%;
+  background: #000;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.feed-media {
+  width: 100%;
+  max-width: 100%;
+  max-height: 650px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  background: #000;
+}
+
+.feed-media-wrap video {
+  width: 100%;
+  max-height: 650px;
+  object-fit: contain;
+}
+
+.feed-media-wrap img {
+  width: 100%;
+  max-height: 650px;
+  object-fit: contain;
+}
