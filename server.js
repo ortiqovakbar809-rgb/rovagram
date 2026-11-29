@@ -46,6 +46,10 @@ function save() {
 const sessions = new Map();
 const online = new Map();
 
+// CALLS
+const activeCalls = new Map();
+const userCalls = new Map();
+
 const hash = value =>
   crypto.createHash('sha256').update(value).digest('hex');
 
@@ -134,6 +138,35 @@ function postWithUser(post) {
     likes: post.likes || [],
     comments: post.comments || []
   };
+}
+
+// CALL HELPERS
+
+function clearCall(callId, reason, notifyUsers = true) {
+  const call = activeCalls.get(callId);
+  if (!call) return;
+
+  activeCalls.delete(callId);
+
+  userCalls.delete(call.from);
+  userCalls.delete(call.to);
+
+  if (notifyUsers) {
+    io.to('user:' + call.from).emit('call-ended', {
+      callId,
+      reason
+    });
+
+    io.to('user:' + call.to).emit('call-ended', {
+      callId,
+      reason
+    });
+  }
+}
+
+function getCallForUser(userId) {
+  const callId = userCalls.get(userId);
+  return callId ? activeCalls.get(callId) : null;
 }
 
 // AUTH
@@ -248,7 +281,7 @@ app.patch('/api/profile', auth, (req, res) => {
   res.json(pub(req.user));
 });
 
-// UPLOAD: IMAGE, VIDEO, AUDIO
+// UPLOAD
 
 app.post('/api/upload', auth, upload.single('media'), (req, res) => {
   if (!req.file) {
@@ -580,6 +613,8 @@ app.post('/api/change-password', auth, (req, res) => {
 // SOCKET.IO
 
 io.on('connection', socket => {
+
+  // SOCKET AUTH
   socket.on('auth', (token, ack) => {
     const userId = sessions.get(token);
 
@@ -607,6 +642,7 @@ io.on('connection', socket => {
     }
   });
 
+  // PRIVATE MESSAGE
   socket.on('private-message', payload => {
     if (!socket.userId) return;
 
@@ -620,7 +656,6 @@ io.on('connection', socket => {
     if (!text && !postId && !audioUrl) return;
 
     if (postId && !db.posts.some(p => p.id === postId)) return;
-
     if (audioUrl && !String(audioUrl).startsWith('/uploads/')) return;
 
     const message = {
@@ -650,6 +685,7 @@ io.on('connection', socket => {
     );
   });
 
+  // GLOBAL MESSAGE
   socket.on('global-message', payload => {
     if (!socket.userId) return;
 
@@ -675,6 +711,7 @@ io.on('connection', socket => {
     io.emit('global-message', message);
   });
 
+  // TYPING
   socket.on('typing', payload => {
     if (!socket.userId) return;
 
@@ -687,8 +724,181 @@ io.on('connection', socket => {
     });
   });
 
+  // =========================
+  // CALL SYSTEM
+  // =========================
+
+  // CALL START
+  socket.on('call-user', payload => {
+    if (!socket.userId) return;
+
+    const to = String(payload?.to || '');
+    const type = payload?.type === 'video' ? 'video' : 'audio';
+
+    if (!to || to === socket.userId) return;
+    if (!db.users.some(u => u.id === to)) return;
+
+    // Bir foydalanuvchiga bir vaqtda faqat bitta qo'ng'iroq
+    if (userCalls.has(socket.userId) || userCalls.has(to)) {
+      socket.emit('call-error', {
+        message: 'Foydalanuvchilardan biri boshqa qo‘ng‘iroqda.'
+      });
+      return;
+    }
+
+    const callId = uid();
+
+    const call = {
+      callId,
+      from: socket.userId,
+      to,
+      type,
+      status: 'ringing',
+      createdAt: Date.now()
+    };
+
+    activeCalls.set(callId, call);
+    userCalls.set(socket.userId, callId);
+    userCalls.set(to, callId);
+
+    const caller = db.users.find(u => u.id === socket.userId);
+
+    io.to('user:' + to).emit('incoming-call', {
+      callId,
+      from: socket.userId,
+      caller: pub(caller),
+      type,
+      createdAt: call.createdAt
+    });
+
+    socket.emit('call-started', {
+      callId,
+      to,
+      type
+    });
+  });
+
+  // CALL ACCEPT
+  socket.on('call-accept', payload => {
+    if (!socket.userId) return;
+
+    const callId = String(payload?.callId || '');
+    const call = activeCalls.get(callId);
+
+    if (!call || call.to !== socket.userId) return;
+    if (call.status !== 'ringing') return;
+
+    call.status = 'accepted';
+
+    io.to('user:' + call.from).emit('call-accepted', {
+      callId,
+      by: socket.userId,
+      type: call.type
+    });
+
+    io.to('user:' + call.to).emit('call-accepted', {
+      callId,
+      by: socket.userId,
+      type: call.type
+    });
+  });
+
+  // CALL REJECT
+  socket.on('call-reject', payload => {
+    if (!socket.userId) return;
+
+    const callId = String(payload?.callId || '');
+    const call = activeCalls.get(callId);
+
+    if (!call || call.to !== socket.userId) return;
+
+    io.to('user:' + call.from).emit('call-rejected', {
+      callId,
+      by: socket.userId
+    });
+
+    clearCall(callId, 'rejected');
+  });
+
+  // CALL END / CANCEL
+  socket.on('call-end', payload => {
+    if (!socket.userId) return;
+
+    const callId = String(payload?.callId || '');
+    const call = activeCalls.get(callId);
+
+    if (!call) return;
+    if (call.from !== socket.userId && call.to !== socket.userId) return;
+
+    clearCall(callId, 'ended');
+  });
+
+  // WEBRTC OFFER
+  socket.on('webrtc-offer', payload => {
+    if (!socket.userId) return;
+
+    const callId = String(payload?.callId || '');
+    const call = activeCalls.get(callId);
+
+    if (!call || call.status !== 'accepted') return;
+    if (call.from !== socket.userId) return;
+
+    io.to('user:' + call.to).emit('webrtc-offer', {
+      callId,
+      offer: payload.offer
+    });
+  });
+
+  // WEBRTC ANSWER
+  socket.on('webrtc-answer', payload => {
+    if (!socket.userId) return;
+
+    const callId = String(payload?.callId || '');
+    const call = activeCalls.get(callId);
+
+    if (!call || call.status !== 'accepted') return;
+    if (call.to !== socket.userId) return;
+
+    io.to('user:' + call.from).emit('webrtc-answer', {
+      callId,
+      answer: payload.answer
+    });
+  });
+
+  // WEBRTC ICE
+  socket.on('webrtc-ice', payload => {
+    if (!socket.userId) return;
+
+    const callId = String(payload?.callId || '');
+    const call = activeCalls.get(callId);
+
+    if (!call || call.status !== 'accepted') return;
+
+    const targetId =
+      call.from === socket.userId ? call.to :
+      call.to === socket.userId ? call.from :
+      null;
+
+    if (!targetId) return;
+
+    io.to('user:' + targetId).emit('webrtc-ice', {
+      callId,
+      candidate: payload.candidate
+    });
+  });
+
+  // CALL TIMEOUT / CANCEL HANDLED BY CLIENT
+
+  // DISCONNECT
   socket.on('disconnect', () => {
     if (!socket.userId) return;
+
+    // Agar qo'ng'iroqda bo'lsa, tugatish
+    const call = getCallForUser(socket.userId);
+
+    if (call) {
+      clearCall(call.callId, 'disconnected');
+    }
 
     const sockets = online.get(socket.userId);
     if (!sockets) return;
