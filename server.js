@@ -755,15 +755,19 @@ function adminAuth(req, res, next) {
   next();
 }
 
-app.post('/api/admin/login', (req, res) => {
-  const username = String(req.body.username || '').trim();
-  const password = String(req.body.password || '');
 
-  if (
-    username !== 'admin' ||
-    !process.env.ADMIN_PASSWORD ||
-    password !== process.env.ADMIN_PASSWORD
-  ) {
+app.post('/api/admin/login', (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '').trim();
+  const adminPassword = String(process.env.ADMIN_PASSWORD || '').trim();
+
+  if (!adminPassword) {
+    return res.status(500).json({
+      error: 'ADMIN_PASSWORD Railway Variables da o‘rnatilmagan.'
+    });
+  }
+
+  if (username !== 'admin' || password !== adminPassword) {
     return res.status(401).json({
       error: 'Admin login yoki parol noto‘g‘ri.'
     });
@@ -774,6 +778,7 @@ app.post('/api/admin/login', (req, res) => {
 
   res.json({ token, username: 'admin' });
 });
+
 
 app.post('/api/admin/logout', adminAuth, (req, res) => {
   const token = String(req.headers.authorization || '')
