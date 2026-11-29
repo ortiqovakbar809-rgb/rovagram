@@ -1,4 +1,3 @@
-
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -46,7 +45,6 @@ function save() {
 const sessions = new Map();
 const online = new Map();
 
-// CALLS
 const activeCalls = new Map();
 const userCalls = new Map();
 
@@ -136,7 +134,9 @@ function postWithUser(post) {
     ...post,
     user: pub(db.users.find(u => u.id === post.userId)),
     likes: post.likes || [],
-    comments: post.comments || []
+    comments: post.comments || [],
+    views: post.views || [],
+    viewsCount: (post.views || []).length
   };
 }
 
@@ -176,11 +176,15 @@ app.post('/api/register', (req, res) => {
   const password = String(req.body.password || '');
 
   if (!/^[A-Za-z0-9_.]{3,20}$/.test(username)) {
-    return res.status(400).json({ error: 'Nickname 3–20 belgi bo‘lishi kerak.' });
+    return res.status(400).json({
+      error: 'Nickname 3–20 belgi bo‘lishi kerak.'
+    });
   }
 
   if (password.length < 6) {
-    return res.status(400).json({ error: 'Parol kamida 6 ta belgidan iborat bo‘lsin.' });
+    return res.status(400).json({
+      error: 'Parol kamida 6 ta belgidan iborat bo‘lsin.'
+    });
   }
 
   if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
@@ -217,7 +221,9 @@ app.post('/api/login', (req, res) => {
   );
 
   if (!user || user.password !== hash(password)) {
-    return res.status(401).json({ error: 'Nickname yoki parol noto‘g‘ri.' });
+    return res.status(401).json({
+      error: 'Nickname yoki parol noto‘g‘ri.'
+    });
   }
 
   const token = uid();
@@ -252,7 +258,9 @@ app.get('/api/profile/:id', auth, (req, res) => {
     u.id === req.params.id || u.username === req.params.id
   );
 
-  if (!user) return res.status(404).json({ error: 'Profil topilmadi.' });
+  if (!user) {
+    return res.status(404).json({ error: 'Profil topilmadi.' });
+  }
 
   const posts = db.posts
     .filter(p => p.userId === user.id)
@@ -285,7 +293,9 @@ app.patch('/api/profile', auth, (req, res) => {
 
 app.post('/api/upload', auth, upload.single('media'), (req, res) => {
   if (!req.file) {
-    return res.status(400).json({ error: 'Fayl yuklanmadi yoki formati noto‘g‘ri.' });
+    return res.status(400).json({
+      error: 'Fayl yuklanmadi yoki formati noto‘g‘ri.'
+    });
   }
 
   res.json({
@@ -314,6 +324,7 @@ app.post('/api/posts', auth, (req, res) => {
     type,
     likes: [],
     comments: [],
+    views: [],
     createdAt: Date.now()
   };
 
@@ -323,10 +334,38 @@ app.post('/api/posts', auth, (req, res) => {
   res.json(postWithUser(post));
 });
 
+// POST VIEW — bir user bir postni bir marta ko'radi
+
+app.post('/api/posts/:id/view', auth, (req, res) => {
+  const post = db.posts.find(p => p.id === req.params.id);
+
+  if (!post) {
+    return res.status(404).json({ error: 'Post topilmadi.' });
+  }
+
+  post.views ||= [];
+
+  const alreadyViewed = post.views.some(
+    userId => String(userId) === String(req.user.id)
+  );
+
+  if (!alreadyViewed) {
+    post.views.push(req.user.id);
+    save();
+  }
+
+  res.json({
+    viewsCount: post.views.length,
+    viewed: true
+  });
+});
+
 app.get('/api/posts/:id', auth, (req, res) => {
   const post = db.posts.find(p => p.id === req.params.id);
 
-  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
+  if (!post) {
+    return res.status(404).json({ error: 'Post topilmadi.' });
+  }
 
   res.json(postWithUser(post));
 });
@@ -352,7 +391,9 @@ app.get('/api/reels', auth, (req, res) => {
 app.post('/api/posts/:id/like', auth, (req, res) => {
   const post = db.posts.find(p => p.id === req.params.id);
 
-  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
+  if (!post) {
+    return res.status(404).json({ error: 'Post topilmadi.' });
+  }
 
   post.likes ||= [];
 
@@ -380,8 +421,13 @@ app.post('/api/posts/:id/comments', auth, (req, res) => {
   const post = db.posts.find(p => p.id === req.params.id);
   const text = String(req.body.text || '').trim().slice(0, 1000);
 
-  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
-  if (!text) return res.status(400).json({ error: 'Izoh bo‘sh bo‘lmasin.' });
+  if (!post) {
+    return res.status(404).json({ error: 'Post topilmadi.' });
+  }
+
+  if (!text) {
+    return res.status(400).json({ error: 'Izoh bo‘sh bo‘lmasin.' });
+  }
 
   post.comments ||= [];
 
@@ -413,9 +459,14 @@ app.post('/api/posts/:id/comments', auth, (req, res) => {
 app.post('/api/follow/:id', auth, (req, res) => {
   const target = db.users.find(u => u.id === req.params.id);
 
-  if (!target) return res.status(404).json({ error: 'Foydalanuvchi topilmadi.' });
+  if (!target) {
+    return res.status(404).json({ error: 'Foydalanuvchi topilmadi.' });
+  }
+
   if (target.id === req.user.id) {
-    return res.status(400).json({ error: 'O‘zingizga obuna bo‘la olmaysiz.' });
+    return res.status(400).json({
+      error: 'O‘zingizga obuna bo‘la olmaysiz.'
+    });
   }
 
   req.user.following ||= [];
@@ -601,7 +652,9 @@ app.post('/api/change-password', auth, (req, res) => {
   }
 
   if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'Yangi parol kamida 6 ta belgi bo‘lsin.' });
+    return res.status(400).json({
+      error: 'Yangi parol kamida 6 ta belgi bo‘lsin.'
+    });
   }
 
   req.user.password = hash(newPassword);
@@ -615,6 +668,7 @@ app.post('/api/change-password', auth, (req, res) => {
 io.on('connection', socket => {
 
   // SOCKET AUTH
+
   socket.on('auth', (token, ack) => {
     const userId = sessions.get(token);
 
@@ -643,6 +697,7 @@ io.on('connection', socket => {
   });
 
   // PRIVATE MESSAGE
+
   socket.on('private-message', payload => {
     if (!socket.userId) return;
 
@@ -686,6 +741,7 @@ io.on('connection', socket => {
   });
 
   // GLOBAL MESSAGE
+
   socket.on('global-message', payload => {
     if (!socket.userId) return;
 
@@ -712,6 +768,7 @@ io.on('connection', socket => {
   });
 
   // TYPING
+
   socket.on('typing', payload => {
     if (!socket.userId) return;
 
@@ -724,11 +781,8 @@ io.on('connection', socket => {
     });
   });
 
-  // =========================
-  // CALL SYSTEM
-  // =========================
-
   // CALL START
+
   socket.on('call-user', payload => {
     if (!socket.userId) return;
 
@@ -738,7 +792,6 @@ io.on('connection', socket => {
     if (!to || to === socket.userId) return;
     if (!db.users.some(u => u.id === to)) return;
 
-    // Bir foydalanuvchiga bir vaqtda faqat bitta qo'ng'iroq
     if (userCalls.has(socket.userId) || userCalls.has(to)) {
       socket.emit('call-error', {
         message: 'Foydalanuvchilardan biri boshqa qo‘ng‘iroqda.'
@@ -779,6 +832,7 @@ io.on('connection', socket => {
   });
 
   // CALL ACCEPT
+
   socket.on('call-accept', payload => {
     if (!socket.userId) return;
 
@@ -804,6 +858,7 @@ io.on('connection', socket => {
   });
 
   // CALL REJECT
+
   socket.on('call-reject', payload => {
     if (!socket.userId) return;
 
@@ -820,7 +875,8 @@ io.on('connection', socket => {
     clearCall(callId, 'rejected');
   });
 
-  // CALL END / CANCEL
+  // CALL END
+
   socket.on('call-end', payload => {
     if (!socket.userId) return;
 
@@ -834,6 +890,7 @@ io.on('connection', socket => {
   });
 
   // WEBRTC OFFER
+
   socket.on('webrtc-offer', payload => {
     if (!socket.userId) return;
 
@@ -850,6 +907,7 @@ io.on('connection', socket => {
   });
 
   // WEBRTC ANSWER
+
   socket.on('webrtc-answer', payload => {
     if (!socket.userId) return;
 
@@ -866,6 +924,7 @@ io.on('connection', socket => {
   });
 
   // WEBRTC ICE
+
   socket.on('webrtc-ice', payload => {
     if (!socket.userId) return;
 
@@ -887,13 +946,11 @@ io.on('connection', socket => {
     });
   });
 
-  // CALL TIMEOUT / CANCEL HANDLED BY CLIENT
-
   // DISCONNECT
+
   socket.on('disconnect', () => {
     if (!socket.userId) return;
 
-    // Agar qo'ng'iroqda bo'lsa, tugatish
     const call = getCallForUser(socket.userId);
 
     if (call) {
@@ -907,6 +964,7 @@ io.on('connection', socket => {
 
     if (sockets.size === 0) {
       online.delete(socket.userId);
+
       io.emit('presence', {
         id: socket.userId,
         online: false
