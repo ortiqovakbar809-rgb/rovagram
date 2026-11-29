@@ -2986,3 +2986,44 @@ video {
   object-fit: contain;
   border-radius: 16px;
 }
+
+.story-music-card {
+  width: min(88vw, 420px);
+  padding: 30px 20px;
+  box-sizing: border-box;
+  background: #111321;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  text-align: center;
+}
+
+.story-music-note {
+  width: 130px;
+  height: 130px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg,#713bdb,#17102c);
+  color: white;
+  font-size: 75px;
+}
+
+.story-music-card h3,
+.story-music-card p {
+  margin: 0;
+  color: white;
+}
+
+.story-music-card audio {
+  width: 100%;
+  max-width: 350px;
+}
+
+.story-photo {
+  max-width: 90vw;
+  max-height: 70vh;
+  object-fit: contain;
+}
