@@ -3182,3 +3182,116 @@ body.light .user-card {
   background:var(--panel);
   color:var(--text);
 }
+
+/* ===== ROVAGRAM LIGHT MODE FIX ===== */
+
+body.light {
+  background: #f3f5fa !important;
+  color: #172033 !important;
+}
+
+body.light #app,
+body.light main,
+body.light .main-content,
+body.light #view {
+  background: #f3f5fa !important;
+  color: #172033 !important;
+}
+
+body.light .rov-header {
+  background: #ffffff !important;
+  color: #172033 !important;
+  border-bottom: 1px solid #e1e6ef !important;
+}
+
+body.light .rov-header h1,
+body.light .rov-header h2,
+body.light .rov-header p,
+body.light .rov-header span {
+  color: #172033 !important;
+}
+
+body.light .sidebar {
+  background: #ffffff !important;
+  color: #172033 !important;
+  border-right: 1px solid #e1e6ef !important;
+}
+
+body.light .sidebar .nav {
+  color: #172033 !important;
+}
+
+body.light .sidebar .nav:hover,
+body.light .sidebar .nav.active {
+  background: #eaf3ff !important;
+  color: #168cff !important;
+}
+
+body.light .panel,
+body.light .feed-card,
+body.light .user-card,
+body.light .chat-shell,
+body.light .chat-item,
+body.light .story-box,
+body.light .share-content {
+  background: #ffffff !important;
+  color: #172033 !important;
+  border: 1px solid #e1e6ef !important;
+}
+
+body.light .empty,
+body.light .caption,
+body.light .muted,
+body.light small {
+  color: #64748b !important;
+}
+
+body.light input,
+body.light textarea,
+body.light select {
+  background: #ffffff !important;
+  color: #172033 !important;
+  border: 1px solid #dce3ee !important;
+}
+
+body.light input::placeholder,
+body.light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+body.light .story {
+  color: #172033 !important;
+}
+
+body.light .story-ring {
+  background: #ffffff !important;
+}
+
+body.light .feed-actions .small-btn,
+body.light .small-btn {
+  color: #172033;
+}
+
+body.light #rvSettings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.light #rvLanguage {
+  color: #172033 !important;
+  background: #ffffff !important;
+}
+
+body.light .global-row a {
+  color: #168cff !important;
+}
+
+body.light .global-row div {
+  color: #172033;
+}
+
+body.light .story-viewer,
+body.light .share-modal {
+  color: #ffffff;
+}
