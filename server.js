@@ -34,6 +34,22 @@ const defaults = {
     announcementEnabled: true
   }
 };
+const defaults = {
+  users: [],
+  messages: [],
+  posts: [],
+  global: [],
+  stories: [],
+  notes: [],
+  notifications: [],
+  reports: [],
+  announcements: [],
+  adminLogs: [],
+  settings: {
+    banner: '',
+    announcementEnabled: true
+  }
+};
 
 let db = defaults;
 
@@ -49,7 +65,8 @@ db.users ||= [];
 db.messages ||= [];
 db.posts ||= [];
 db.global ||= [];
-db.stories ||= [];
+db.stories ||= 
+db.notes ||= [];
 db.notifications ||= [];
 db.reports ||= [];
 db.announcements ||= [];
@@ -559,6 +576,93 @@ app.get('/api/chats', auth, (req, res) => {
 
 app.get('/api/global', auth, (req, res) => {
   res.json(db.global.slice(-150));
+});
+// NOTES — 24 SOATLIK YOZUVLAR
+
+app.get('/api/notes', auth, (req, res) => {
+  const cutoff = Date.now() - 86400000;
+
+  db.notes = (db.notes || []).filter(
+    n => n.createdAt > cutoff
+  );
+
+  const result = db.notes.map(note => {
+    const user = db.users.find(u => u.id === note.userId);
+
+    if (!user) return null;
+
+    return {
+      ...note,
+      user: pub(user),
+      mine: note.userId === req.user.id
+    };
+  }).filter(Boolean);
+
+  save();
+  res.json(result);
+});
+
+app.post('/api/notes', auth, (req, res) => {
+  const text = String(req.body.text || '').trim();
+
+  if (!text) {
+    return res.status(400).json({
+      error: 'Note matni bo‘sh bo‘lmasin.'
+    });
+  }
+
+  if (text.length > 60) {
+    return res.status(400).json({
+      error: 'Note 60 ta belgidan oshmasin.'
+    });
+  }
+
+  db.notes ||= [];
+
+  // Har bir foydalanuvchiga bittadan faol Note
+  db.notes = db.notes.filter(
+    n => n.userId !== req.user.id
+  );
+
+  const note = {
+    id: uid(),
+    userId: req.user.id,
+    text,
+    createdAt: Date.now()
+  };
+
+  db.notes.push(note);
+  save();
+
+  const result = {
+    ...note,
+    user: pub(req.user),
+    mine: true
+  };
+
+  io.emit('notes-updated');
+
+  res.json(result);
+});
+
+app.delete('/api/notes/:id', auth, (req, res) => {
+  const note = db.notes.find(
+    n => n.id === req.params.id &&
+         n.userId === req.user.id
+  );
+
+  if (!note) {
+    return res.status(404).json({
+      error: 'Note topilmadi.'
+    });
+  }
+
+  db.notes = db.notes.filter(n => n.id !== note.id);
+
+  save();
+  io.emit('notes-updated');
+
+  res.json({ ok: true });
 });
 
 // STORIES
