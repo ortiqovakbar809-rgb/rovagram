@@ -604,21 +604,66 @@ async function loadFeed() {
   }
 }
 
+
 function postHTML(p) {
   const url = esc(p.url || '');
+
   const media = p.type === 'video'
-    ? `<video class="feed-media" src="${url}" controls playsinline preload="metadata"></video>`
-    : `<img class="feed-media" src="${url}" loading="lazy" alt="Post rasmi">`;
+    ? `<video class="feed-media"
+        src="${url}"
+        controls
+        playsinline
+        preload="metadata"></video>`
+    : `<img class="feed-media"
+        src="${url}"
+        loading="lazy"
+        alt="Post rasmi">`;
+
+  const userId = esc(p.user?.id || '');
+  const avatar = esc(img(p.user?.avatar));
+  const username = esc(p.user?.username || 'user');
+  const displayName = esc(
+    p.user?.displayName || p.user?.username || 'user'
+  );
 
   return `
     <article class="feed-card panel" data-view-post="${esc(p.id)}">
 
-      <button class="feed-author" data-user="${esc(p.user?.id || '')}">
-        <img src="${esc(img(p.user?.avatar))}" alt="">
-        <span>
-          <b>${esc(p.user?.displayName || p.user?.username || 'user')}</b>
-          <small>@${esc(p.user?.username || 'user')}</small>
+      <button
+        type="button"
+        class="feed-author"
+        data-user="${userId}"
+        style="
+          display:flex;
+          align-items:center;
+          gap:10px;
+          width:100%;
+          padding:12px;
+          border:0;
+          background:transparent;
+          color:inherit;
+          text-align:left;
+          cursor:pointer;
+        ">
+
+        <img
+          src="${avatar}"
+          alt="${username}"
+          style="
+            width:38px !important;
+            height:38px !important;
+            min-width:38px;
+            max-width:38px;
+            border-radius:50%;
+            object-fit:cover;
+            flex-shrink:0;
+          ">
+
+        <span style="display:flex;flex-direction:column">
+          <b>${displayName}</b>
+          <small>@${username}</small>
         </span>
+
       </button>
 
       <div class="feed-media-wrap">
@@ -641,16 +686,8 @@ function postHTML(p) {
           ↗ Uzatish
         </button>
 
-        <span class="post-views" title="Ko‘rishlar">
-          <svg viewBox="0 0 24 24" width="18" height="18"
-            fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-
-          <span data-view-count="${esc(p.id)}">
-            ${p.viewsCount || 0}
-          </span>
+        <span class="post-views">
+          👁 ${p.viewsCount || 0}
         </span>
 
       </div>
