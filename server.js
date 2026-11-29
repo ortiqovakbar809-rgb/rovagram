@@ -25,7 +25,8 @@ const defaults = {
   posts: [],
   global: [],
   stories: [],
-  notifications: []
+  notifications: [],
+  reports: []
 };
 
 let db = defaults;
@@ -43,6 +44,7 @@ function save() {
 }
 
 const sessions = new Map();
+const adminSessions = new Set();
 const online = new Map();
 
 const activeCalls = new Map();
@@ -100,6 +102,11 @@ function auth(req, res, next) {
 
   if (!req.user) {
     return res.status(401).json({ error: 'Foydalanuvchi topilmadi.' });
+  }
+
+  if (req.user.banned) {
+    sessions.delete(token);
+    return res.status(403).json({ error: 'Hisobingiz bloklangan.' });
   }
 
   next();
@@ -225,6 +232,8 @@ app.post('/api/login', (req, res) => {
       error: 'Nickname yoki parol noto‘g‘ri.'
     });
   }
+
+  if (user.banned) return res.status(403).json({ error: 'Hisobingiz bloklangan.' });
 
   const token = uid();
   sessions.set(token, user.id);
@@ -355,7 +364,7 @@ app.post('/api/posts', auth, (req, res) => {
   res.json(postWithUser(post));
 });
 
-// POST VIEW — bir user bir postni bir marta ko'radi
+// POST VIEW
 
 app.post('/api/posts/:id/view', auth, (req, res) => {
   const post = db.posts.find(p => p.id === req.params.id);
@@ -539,7 +548,6 @@ app.post('/api/notifications/read', auth, (req, res) => {
   save();
   res.json({ ok: true });
 });
-
 // PRIVATE MESSAGES
 
 app.get('/api/messages/:id', auth, (req, res) => {
@@ -625,8 +633,7 @@ app.get('/api/global', auth, (req, res) => {
   res.json(db.global.slice(-150));
 });
 
-
-// STORIES — ROVAGRAM FIX
+// STORIES
 
 app.get('/api/stories', auth, (req, res) => {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -733,6 +740,189 @@ app.post('/api/change-password', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ADMIN
+
+function adminAuth(req, res, next) {
+  const token = String(req.headers.authorization || '')
+    .replace(/^Bearer\s+/i, '');
+
+  if (!token || !adminSessions.has(token)) {
+    return res.status(401).json({
+      error: 'Admin sessiyasi tugagan.'
+    });
+  }
+
+  next();
+}
+
+app.post('/api/admin/login', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+
+  if (
+    username !== 'admin' ||
+    !process.env.ADMIN_PASSWORD ||
+    password !== process.env.ADMIN_PASSWORD
+  ) {
+    return res.status(401).json({
+      error: 'Admin login yoki parol noto‘g‘ri.'
+    });
+  }
+
+  const token = uid();
+  adminSessions.add(token);
+
+  res.json({ token, username: 'admin' });
+});
+
+app.post('/api/admin/logout', adminAuth, (req, res) => {
+  const token = String(req.headers.authorization || '')
+    .replace(/^Bearer\s+/i, '');
+
+  adminSessions.delete(token);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/stats', adminAuth, (req, res) => {
+  res.json({
+    users: db.users.length,
+    online: [...online.keys()].filter(isOnline).length,
+    posts: db.posts.length,
+    stories: db.stories.length,
+    reports: (db.reports || []).filter(r => !r.resolved).length
+  });
+});
+
+app.get('/api/admin/users', adminAuth, (req, res) => {
+  res.json(
+    db.users.map(u => ({
+      ...pub(u),
+      banned: !!u.banned,
+      online: isOnline(u.id)
+    }))
+  );
+});
+
+app.post('/api/admin/users/:id/ban', adminAuth, (req, res) => {
+  const user = db.users.find(u => u.id === req.params.id);
+
+  if (!user) {
+    return res.status(404).json({
+      error: 'Foydalanuvchi topilmadi.'
+    });
+  }
+
+  user.banned = !user.banned;
+
+  if (user.banned) {
+    for (const [token, id] of sessions) {
+      if (id === user.id) sessions.delete(token);
+    }
+
+    const call = getCallForUser(user.id);
+
+    if (call) clearCall(call.callId, 'user-blocked');
+
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.userId === user.id) socket.disconnect(true);
+    }
+  }
+
+  save();
+
+  res.json({
+    id: user.id,
+    banned: !!user.banned
+  });
+});
+
+app.delete('/api/admin/posts/:id', adminAuth, (req, res) => {
+  const index = db.posts.findIndex(p => p.id === req.params.id);
+
+  if (index < 0) {
+    return res.status(404).json({
+      error: 'Post topilmadi.'
+    });
+  }
+
+  db.posts.splice(index, 1);
+  save();
+
+  res.json({ ok: true });
+});
+
+// REPORTS
+
+app.post('/api/reports', auth, (req, res) => {
+  const targetType = String(req.body.targetType || '');
+  const targetId = String(req.body.targetId || '');
+  const reason = String(req.body.reason || '')
+    .trim()
+    .slice(0, 500);
+
+  if (
+    !['user', 'post'].includes(targetType) ||
+    !targetId ||
+    !reason
+  ) {
+    return res.status(400).json({
+      error: 'Shikoyat ma’lumotlari to‘liq emas.'
+    });
+  }
+
+  const exists = targetType === 'user'
+    ? db.users.some(u => u.id === targetId)
+    : db.posts.some(p => p.id === targetId);
+
+  if (!exists) {
+    return res.status(404).json({
+      error: 'Obyekt topilmadi.'
+    });
+  }
+
+  db.reports ||= [];
+
+  const report = {
+    id: uid(),
+    reporterId: req.user.id,
+    targetType,
+    targetId,
+    reason,
+    resolved: false,
+    createdAt: Date.now()
+  };
+
+  db.reports.push(report);
+  save();
+
+  res.json(report);
+});
+
+app.get('/api/admin/reports', adminAuth, (req, res) => {
+  res.json(
+    (db.reports || [])
+      .slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+  );
+});
+
+app.post('/api/admin/reports/:id/resolve', adminAuth, (req, res) => {
+  const report = (db.reports || []).find(
+    r => r.id === req.params.id
+  );
+
+  if (!report) {
+    return res.status(404).json({
+      error: 'Shikoyat topilmadi.'
+    });
+  }
+
+  report.resolved = true;
+  report.resolvedAt = Date.now();
+
+  save();
+  res.json({ ok: true });
+});
 // SOCKET.IO
 
 io.on('connection', socket => {
@@ -741,8 +931,9 @@ io.on('connection', socket => {
 
   socket.on('auth', (token, ack) => {
     const userId = sessions.get(token);
+    const user = db.users.find(u => u.id === userId);
 
-    if (!userId) {
+    if (!userId || !user || user.banned) {
       if (typeof ack === 'function') {
         ack({ ok: false, error: 'Sessiya tugagan. Qayta kiring.' });
       }
@@ -778,6 +969,7 @@ io.on('connection', socket => {
 
     const target = db.users.find(u => u.id === to);
     if (!target || to === socket.userId) return;
+    if (target.banned) return;
     if (!text && !postId && !audioUrl) return;
 
     if (postId && !db.posts.some(p => p.id === postId)) return;
@@ -860,7 +1052,9 @@ io.on('connection', socket => {
     const type = payload?.type === 'video' ? 'video' : 'audio';
 
     if (!to || to === socket.userId) return;
-    if (!db.users.some(u => u.id === to)) return;
+
+    const target = db.users.find(u => u.id === to);
+    if (!target || target.banned) return;
 
     if (userCalls.has(socket.userId) || userCalls.has(to)) {
       socket.emit('call-error', {
@@ -1047,6 +1241,6 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log('ROVAGRAM server ishga tushdi: ' + PORT);
 });
