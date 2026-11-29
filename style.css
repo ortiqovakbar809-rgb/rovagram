@@ -2552,3 +2552,55 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* ===== ROVAGRAM MEDIA SIZE FIX ===== */
+
+/* Feed post media */
+.post img,
+.post video,
+.post-card img,
+.post-card video,
+.feed-post img,
+.feed-post video,
+.post-media img,
+.post-media video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 550px;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
+/* Media container */
+.post-media,
+.post-card .media,
+.feed-post .media {
+  width: 100%;
+  max-height: 550px;
+  overflow: hidden;
+  background: #080810;
+  border-radius: 14px;
+}
+
+/* Stories */
+.story img,
+.story video,
+.story-media img,
+.story-media video {
+  max-width: 100%;
+  object-fit: cover;
+}
+
+/* Profile posts */
+.profile-post img,
+.profile-post video {
+  width: 100%;
+  max-height: 450px;
+  object-fit: contain;
+}
+
+/* Prevent giant images from overflowing */
+img,
+video {
+  box-sizing: border-box;
+}
