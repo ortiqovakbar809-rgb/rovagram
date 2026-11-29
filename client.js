@@ -451,6 +451,7 @@ async function addStory() {
 }
 
 
+
 function viewStory(s) {
   if (!s) return;
 
@@ -459,8 +460,13 @@ function viewStory(s) {
 
   v.hidden = false;
 
+  const audioUrl =
+    s.audioUrl ||
+    s.musicUrl ||
+    s.audio?.url ||
+    s.music?.url;
+
   const isVideo = s.type === 'video';
-  const isAudio = s.type === 'audio' || s.type === 'music';
 
   v.innerHTML = `
     <div class="story-back" data-close></div>
@@ -469,69 +475,34 @@ function viewStory(s) {
       <button class="modal-close" data-close>×</button>
 
       <div class="story-user">
-        <img src="${esc(img(s.user?.avatar))}" alt="">
+        <img src="${esc(img(s.user?.avatar))}">
         <b>@${esc(s.user?.username || 'user')}</b>
       </div>
 
       ${
-        isVideo
+        audioUrl
           ? `
-            <video
-              src="${esc(s.url)}"
-              autoplay
-              controls
-              playsinline>
-            </video>
+            <div class="story-music-card">
+              <div class="story-music-note">♫</div>
+              <h3>${esc(s.title || s.music?.title || 'Musiqa')}</h3>
+              <p>${esc(s.artist || s.music?.artist || 'ROVAGRAM')}</p>
+              <audio src="${esc(audioUrl)}" controls autoplay></audio>
+            </div>
           `
-          : isAudio
-            ? `
-              <div class="story-music-card">
-                <div class="story-music-cover">
-                  <span>♫</span>
-                </div>
-
-                <h3>${esc(s.title || 'Story musiqasi')}</h3>
-                <p>${esc(s.artist || s.user?.username || 'ROVAGRAM')}</p>
-
-                <audio
-                  src="${esc(s.url)}"
-                  controls
-                  autoplay
-                  preload="auto">
-                </audio>
-              </div>
-            `
-            : `
-              <img
-                class="story-photo"
-                src="${esc(s.url)}"
-                alt="Story">
-            `
+          : isVideo
+            ? `<video src="${esc(s.url)}" autoplay controls playsinline></video>`
+            : `<img class="story-photo" src="${esc(s.url)}" alt="Story">`
       }
 
       <small>24 soatlik story</small>
     </section>
   `;
 
-  const closeStory = () => {
-    const video = v.querySelector('video');
-    const audio = v.querySelector('audio');
-
-    if (video) {
-      video.pause();
-      video.currentTime = 0;
-    }
-
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-    }
-
-    v.hidden = true;
-  };
-
   v.querySelectorAll('[data-close]').forEach(el => {
-    el.onclick = closeStory;
+    el.onclick = () => {
+      v.querySelectorAll('audio,video').forEach(media => media.pause());
+      v.hidden = true;
+    };
   });
 }
 
