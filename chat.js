@@ -1,4 +1,3 @@
-
 const $ = s => document.querySelector(s);
 
 const params = new URLSearchParams(location.search);
@@ -27,6 +26,8 @@ let muted = false;
 let cameraOff = false;
 let pendingOffer = null;
 let pendingCandidates = [];
+
+/* API */
 
 const api = async (url, options = {}) => {
   const headers = {
@@ -99,6 +100,15 @@ function addChatStyles() {
       border-color:#9872ff;
     }
 
+    .chat-wallpaper-btn {
+      border:1px solid var(--line);
+      background:#201a34;
+      color:white;
+      padding:11px 14px;
+      border-radius:11px;
+      cursor:pointer;
+    }
+
     .voice-player {
       width:min(260px,100%);
       display:block;
@@ -141,6 +151,70 @@ function addChatStyles() {
       text-align:center;
       color:var(--muted);
       padding:30px;
+    }
+
+    /* WALLPAPER */
+
+    #chatWallpaperPanel {
+      position:fixed;
+      inset:0;
+      z-index:99990;
+      background:rgba(0,0,0,.65);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+
+    .wallpaper-box {
+      width:min(400px,100%);
+      background:#151321;
+      color:white;
+      padding:22px;
+      border:1px solid #39314f;
+      border-radius:20px;
+      box-shadow:0 20px 60px #0008;
+    }
+
+    .wallpaper-colors {
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:10px;
+      margin:15px 0;
+    }
+
+    .wallpaper-color {
+      height:48px;
+      border:2px solid #ffffff30;
+      border-radius:12px;
+      cursor:pointer;
+      transition:.2s;
+    }
+
+    .wallpaper-color:hover {
+      transform:scale(1.06);
+      border-color:white;
+    }
+
+    .wallpaper-actions {
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+
+    .wallpaper-actions button,
+    .wallpaper-actions label {
+      padding:12px;
+      border-radius:12px;
+      border:1px solid #39314f;
+      background:#252139;
+      color:white;
+      text-align:center;
+      cursor:pointer;
+    }
+
+    #wallpaperUpload {
+      display:none;
     }
 
     /* CALL UI */
@@ -276,6 +350,178 @@ function addChatStyles() {
   document.head.append(style);
 }
 
+/* WALLPAPER */
+
+function wallpaperKey() {
+  return 'rovagramWallpaper_' + id;
+}
+
+function applyWallpaper(value) {
+  const messages = $('#messages');
+  if (!messages) return;
+
+  messages.style.backgroundImage = '';
+  messages.style.backgroundColor = '';
+  messages.style.backgroundSize = '';
+  messages.style.backgroundPosition = '';
+  messages.style.backgroundRepeat = '';
+
+  if (!value) return;
+
+  if (value.startsWith('#')) {
+    messages.style.backgroundColor = value;
+  } else {
+    messages.style.backgroundImage = `url("${value}")`;
+    messages.style.backgroundSize = 'cover';
+    messages.style.backgroundPosition = 'center';
+    messages.style.backgroundRepeat = 'no-repeat';
+  }
+}
+
+function createWallpaperUI() {
+  if ($('#chatWallpaperPanel')) return;
+
+  const panel = document.createElement('div');
+  panel.id = 'chatWallpaperPanel';
+
+  panel.innerHTML = `
+    <div class="wallpaper-box">
+      <h2>Chat fonini sozlash</h2>
+      <p>Chat uchun fon tanlang</p>
+
+      <div class="wallpaper-colors">
+
+        <button class="wallpaper-color"
+          data-color="#11111c"
+          style="background:#11111c"></button>
+
+        <button class="wallpaper-color"
+          data-color="#182b46"
+          style="background:#182b46"></button>
+
+        <button class="wallpaper-color"
+          data-color="#263b2e"
+          style="background:#263b2e"></button>
+
+        <button class="wallpaper-color"
+          data-color="#44233b"
+          style="background:#44233b"></button>
+
+        <button class="wallpaper-color"
+          data-color="#302044"
+          style="background:#302044"></button>
+
+        <button class="wallpaper-color"
+          data-color="#493325"
+          style="background:#493325"></button>
+
+        <button class="wallpaper-color"
+          data-color="#202b35"
+          style="background:#202b35"></button>
+
+        <button class="wallpaper-color"
+          data-color="#000000"
+          style="background:#000000"></button>
+
+      </div>
+
+      <div class="wallpaper-actions">
+
+        <label for="wallpaperUpload">
+          🖼 Galereyadan rasm tanlash
+        </label>
+
+        <input type="file"
+          id="wallpaperUpload"
+          accept="image/*">
+
+        <button id="wallpaperReset">
+          ↩ Asl holatiga qaytarish
+        </button>
+
+        <button id="wallpaperClose">
+          ✕ Yopish
+        </button>
+
+      </div>
+    </div>
+  `;
+
+  document.body.append(panel);
+
+  panel.querySelectorAll('[data-color]').forEach(button => {
+    button.onclick = () => {
+      const color = button.dataset.color;
+
+      localStorage.setItem(wallpaperKey(), color);
+      applyWallpaper(color);
+
+      panel.style.display = 'none';
+      toast('Chat foni saqlandi!');
+    };
+  });
+
+  $('#wallpaperUpload').onchange = e => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      return toast('Rasm faylini tanlang.');
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return toast('Rasm 5 MB dan kichik bo‘lishi kerak.');
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const value = reader.result;
+
+      try {
+        localStorage.setItem(wallpaperKey(), value);
+      } catch {
+        return toast('Rasmni saqlash uchun xotira yetarli emas.');
+      }
+
+      applyWallpaper(value);
+      panel.style.display = 'none';
+      toast('Chat foni saqlandi!');
+    };
+
+    reader.readAsDataURL(file);
+  };
+
+  $('#wallpaperReset').onclick = () => {
+    localStorage.removeItem(wallpaperKey());
+
+    applyWallpaper(null);
+
+    panel.style.display = 'none';
+    toast('Chat foni tiklandi.');
+  };
+
+  $('#wallpaperClose').onclick = () => {
+    panel.style.display = 'none';
+  };
+
+  panel.onclick = e => {
+    if (e.target === panel) {
+      panel.style.display = 'none';
+    }
+  };
+}
+
+function openWallpaper() {
+  createWallpaperUI();
+  $('#chatWallpaperPanel').style.display = 'flex';
+}
+
+function loadWallpaper() {
+  applyWallpaper(localStorage.getItem(wallpaperKey()));
+}
+
 /* CREATE CALL INTERFACE */
 
 function createCallUI() {
@@ -388,12 +634,14 @@ async function loadChat() {
 
   addChatStyles();
   createCallUI();
+  createWallpaperUI();
 
   me = await api('/api/me');
   profile = await api('/api/profile/' + encodeURIComponent(id));
 
   $('#chatHead').innerHTML = `
-    <a class="chat-profile-link" href="/profile.html?id=${encodeURIComponent(profile.id)}">
+    <a class="chat-profile-link"
+       href="/profile.html?id=${encodeURIComponent(profile.id)}">
       <img src="${esc(profile.avatar || '/logo.png')}">
       <span>
         <b>${esc(profile.displayName || profile.username)}</b>
@@ -405,12 +653,24 @@ async function loadChat() {
     </a>
 
     <div class="chat-tools">
-      <button type="button" id="chatAudioCall" title="Audio qo'ng'iroq">☎</button>
-      <button type="button" id="chatVideoCall" title="Video qo'ng'iroq">▣</button>
+      <button type="button" id="chatAudioCall"
+        title="Audio qo'ng'iroq">☎</button>
+
+      <button type="button" id="chatVideoCall"
+        title="Video qo'ng'iroq">▣</button>
+
+      <button type="button" id="chatWallpaperButton"
+        class="chat-wallpaper-btn"
+        title="Chat fonini sozlash">🎨</button>
     </div>
   `;
 
-  $('#rovCallName').textContent = profile.displayName || profile.username;
+  $('#chatWallpaperButton').onclick = openWallpaper;
+
+  loadWallpaper();
+
+  $('#rovCallName').textContent =
+    profile.displayName || profile.username;
 
   $('#chatAudioCall').onclick = () => startCall('audio');
   $('#chatVideoCall').onclick = () => startCall('video');
@@ -689,7 +949,6 @@ function setupCalls() {
     accepted = false;
 
     showCall();
-
     callTitle();
 
     $('#rovCallStatus').textContent = 'Kiruvchi qo‘ng‘iroq';
@@ -834,7 +1093,6 @@ async function startCall(type) {
   accepted = false;
 
   callTitle();
-
   showCall();
 
   callStatus('Qo‘ng‘iroq qilinmoqda...');
@@ -983,7 +1241,6 @@ async function acceptCall() {
     $('#rovRejectCall').style.display = 'none';
 
     showControls();
-
     callStatus('Ulanmoqda...');
 
     if (pendingOffer) {
@@ -1105,6 +1362,8 @@ function toast(text) {
   el._timer = setTimeout(() => el.remove(), 2600);
 }
 
+/* CLEANUP */
+
 window.addEventListener('beforeunload', () => {
   if (callId && socket) {
     socket.emit('call-end', { callId });
@@ -1118,6 +1377,8 @@ window.addEventListener('beforeunload', () => {
     localStream.getTracks().forEach(track => track.stop());
   }
 });
+
+/* START */
 
 loadChat().catch(e => {
   const head = $('#chatHead');
