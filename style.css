@@ -3091,3 +3091,94 @@ video {
   font-size: 32px;
   cursor: pointer;
 }
+
+/* ================================
+   ROVAGRAM SETTINGS UI
+================================ */
+
+#rvSettings {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-left:auto;
+  flex-shrink:0;
+}
+
+#rvSettings button,
+#rvSettings select {
+  min-height:38px;
+  border-radius:12px;
+  cursor:pointer;
+}
+
+#rvLanguage {
+  padding:7px 10px;
+  background:var(--panel);
+  color:var(--text);
+  border:1px solid var(--line);
+}
+
+body.light {
+  --bg:#f3f5f9;
+  --panel:#ffffff;
+  --panel2:#e9edf5;
+  --line:#d8deea;
+  --text:#151925;
+  --muted:#687386;
+}
+
+body.light {
+  background:var(--bg);
+  color:var(--text);
+}
+
+body.light .panel,
+body.light .feed-card,
+body.light .user-card,
+body.light .chat-shell,
+body.light .chat-item,
+body.light .story-box,
+body.light .share-content {
+  background:var(--panel);
+  color:var(--text);
+  border-color:var(--line);
+}
+
+body.light input,
+body.light textarea,
+body.light select {
+  color:var(--text);
+  background:var(--panel);
+  border-color:var(--line);
+}
+
+body.light .small-btn {
+  color:var(--text);
+}
+
+body.light .sidebar {
+  background:var(--panel);
+  border-color:var(--line);
+}
+
+body.light .nav {
+  color:var(--text);
+}
+
+body.light .nav.active {
+  background:var(--panel2);
+}
+
+body.light .muted {
+  color:var(--muted);
+}
+
+body.light .feed-card,
+body.light .user-card {
+  box-shadow:0 8px 30px rgba(0,0,0,.04);
+}
+
+#rvSettings select option {
+  background:var(--panel);
+  color:var(--text);
+}
