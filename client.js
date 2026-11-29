@@ -89,7 +89,7 @@ function startSidebarFix() {
 // BOOT
 
 async function boot() {
-  if (!token()) return showAuth();
+  if (!token()) return showLanding();
 
   try {
     me = await api('/api/me');
@@ -110,17 +110,32 @@ async function boot() {
   } catch (e) {
     console.error('Boot xatosi:', e);
     localStorage.removeItem('vyroToken');
-    showAuth();
+    showLanding();
   }
 }
 
 // AUTH
 
-function showAuth() {
+function showLanding() {
+  if ($('#landing')) $('#landing').hidden = false;
+  $('#auth').hidden = true;
+  $('#app').hidden = true;
+
+  document.querySelectorAll('[data-open-auth]').forEach(btn => {
+    btn.onclick = () => showAuth(btn.dataset.openAuth);
+  });
+}
+
+function showAuth(selectedMode = 'login') {
+  mode = selectedMode;
+
+  if ($('#landing')) $('#landing').hidden = true;
   $('#auth').hidden = false;
   $('#app').hidden = true;
 
   document.querySelectorAll('[data-tab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === mode);
+
     b.onclick = () => {
       mode = b.dataset.tab;
 
@@ -138,11 +153,11 @@ function showAuth() {
 
     try {
       const r = await fetch('/api/' + mode, {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          username:f.get('username'),
-          password:f.get('password')
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          username: f.get('username'),
+          password: f.get('password')
         })
       });
 
