@@ -2,277 +2,628 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ROVAGRAM Admin</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#080910;color:#f4f5ff;font-family:Inter,Arial,sans-serif}
-.wrap{max-width:1200px;margin:auto;padding:24px}
-.panel{background:#111321;border:1px solid #282b40;border-radius:18px;padding:22px;margin-bottom:20px}
-h1,h2{margin-top:0}
-input,button{padding:13px;border-radius:10px;border:1px solid #282b40;background:#171a2b;color:white}
-input{width:100%;margin:8px 0}
-button{cursor:pointer;background:#2563eb;border:0;font-weight:bold}
-button:hover{opacity:.85}
-.danger{background:#dc2626}
-.muted{color:#9296ad}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-.stat{background:#171a2b;padding:20px;border-radius:15px}
-.stat strong{font-size:30px;display:block;margin-top:8px}
-.item{padding:15px;border-bottom:1px solid #282b40;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.hidden{display:none!important}
-.badge{padding:5px 9px;border-radius:8px;background:#1d4ed8}
-#msg{color:#fca5a5}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ROVAGRAM Admin</title>
+  <meta name="theme-color" content="#080910">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #080910;
+      --panel: #111321;
+      --panel2: #171a2b;
+      --line: #282b40;
+      --text: #f4f5ff;
+      --muted: #9296ad;
+      --blue: #6366f1;
+      --cyan: #38bdf8;
+      --red: #ff4757;
+      --green: #22c55e;
+    }
+
+    body {
+      font-family: Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .login-page {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at top, #20234b 0%, transparent 45%),
+        var(--bg);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(17, 19, 33, .96);
+      border: 1px solid var(--line);
+      padding: 35px;
+      border-radius: 24px;
+      box-shadow: 0 25px 80px #0008;
+    }
+
+    .logo {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -2px;
+      margin-bottom: 8px;
+    }
+
+    .logo span {
+      color: var(--cyan);
+    }
+
+    .login-card h2 {
+      margin-top: 25px;
+      margin-bottom: 8px;
+      font-size: 24px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .field {
+      margin-top: 20px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+
+    .field input {
+      width: 100%;
+      background: #080910;
+      border: 1px solid var(--line);
+      padding: 14px;
+      border-radius: 12px;
+      color: white;
+      outline: none;
+      font-size: 15px;
+    }
+
+    .field input:focus {
+      border-color: var(--cyan);
+    }
+
+    .primary {
+      width: 100%;
+      border: none;
+      padding: 14px;
+      margin-top: 22px;
+      background: linear-gradient(135deg, #6366f1, #0ea5e9);
+      color: white;
+      font-weight: 800;
+      border-radius: 12px;
+      font-size: 15px;
+    }
+
+    .primary:hover {
+      opacity: .9;
+    }
+
+    #msg {
+      color: #ff6474;
+      font-size: 13px;
+      margin-top: 15px;
+      min-height: 20px;
+    }
+
+    /* DASHBOARD */
+
+    .dashboard {
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding: 18px 5%;
+      border-bottom: 1px solid var(--line);
+      background: #0d0f19;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .topbar .logo {
+      margin: 0;
+      font-size: 26px;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .admin-badge {
+      padding: 8px 12px;
+      background: #6366f122;
+      border: 1px solid #6366f155;
+      color: #a5b4fc;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .logout {
+      border: 1px solid var(--line);
+      color: white;
+      background: #171a2b;
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-weight: 700;
+    }
+
+    .logout:hover {
+      border-color: var(--red);
+      color: #ff6474;
+    }
+
+    .container {
+      max-width: 1450px;
+      margin: auto;
+      padding: 35px 5%;
+    }
+
+    .welcome {
+      margin-bottom: 30px;
+    }
+
+    .welcome h1 {
+      font-size: 30px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .welcome p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* STATS */
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      margin-bottom: 35px;
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px;
+      transition: .2s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-3px);
+      border-color: #6366f1;
+    }
+
+    .stat-card .label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card .number {
+      font-size: 32px;
+      font-weight: 900;
+    }
+
+    .stat-card .desc {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 10px;
+    }
+
+    /* SECTIONS */
+
+    .section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      overflow: hidden;
+      margin-bottom: 25px;
+    }
+
+    .section-head {
+      padding: 22px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      font-size: 19px;
+    }
+
+    .section-head small {
+      color: var(--muted);
+    }
+
+    .section-body {
+      padding: 20px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .toolbar input {
+      flex: 1;
+      min-width: 180px;
+      background: #080910;
+      border: 1px solid var(--line);
+      color: white;
+      padding: 12px 14px;
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .toolbar input:focus {
+      border-color: var(--blue);
+    }
+
+    .toolbar select {
+      background: #080910;
+      border: 1px solid var(--line);
+      color: white;
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item {
+      background: #0c0e18;
+      border: 1px solid var(--line);
+      padding: 17px;
+      border-radius: 14px;
+      overflow-wrap: anywhere;
+    }
+
+    .item h3 {
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+
+    .item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .item img {
+      max-width: 100%;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+
+    .item button {
+      border: 1px solid var(--line);
+      background: #171a2b;
+      color: white;
+      padding: 9px 12px;
+      border-radius: 9px;
+      margin-top: 10px;
+      margin-right: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .item button:hover {
+      border-color: var(--cyan);
+    }
+
+    .item button.danger {
+      border-color: #ff475755;
+      color: #ff6474;
+    }
+
+    .item button.danger:hover {
+      background: #ff475718;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 30px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 30px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media(max-width: 900px) {
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media(max-width: 600px) {
+      .topbar {
+        padding: 15px;
+      }
+
+      .container {
+        padding: 25px 15px;
+      }
+
+      .welcome h1 {
+        font-size: 24px;
+      }
+
+      .stats {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .stat-card {
+        padding: 16px;
+      }
+
+      .stat-card .number {
+        font-size: 25px;
+      }
+
+      .login-card {
+        padding: 25px;
+      }
+
+      .admin-badge {
+        display: none;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<div class="wrap">
 
-<div class="panel" id="loginBox">
-<h1>ROVAGRAM ADMIN</h1>
-<p class="muted">Administrator paneliga kirish</p>
-<input id="username" placeholder="Username" value="admin">
-<input id="password" type="password" placeholder="Admin paroli">
-<button onclick="login()">Kirish</button>
-<p id="msg"></p>
-</div>
+  <!-- LOGIN -->
 
-<div id="dashboard" class="hidden">
-<div class="panel">
-<h1>ROVAGRAM <span class="badge">ADMIN</span></h1>
-<button onclick="refreshAll()">Yangilash</button>
-<button class="danger" onclick="logout()">Chiqish</button>
-</div>
+  <section class="login-page" id="loginBox">
+    <div class="login-card">
 
-<div class="grid" id="stats"></div>
+      <div class="logo">ROVA<span>GRAM</span></div>
 
-<div class="panel">
-<h2>Foydalanuvchilar</h2>
-<input id="userSearch" placeholder="Foydalanuvchi qidirish..." oninput="renderUsers()">
-<div id="users"></div>
-</div>
+      <div class="muted">ADMIN CONTROL PANEL</div>
 
-<div class="panel">
-<h2>Postlar</h2>
-<div id="posts"></div>
-</div>
+      <h2>Admin login</h2>
 
-<div class="panel">
-<h2>Shikoyatlar</h2>
-<div id="reports"></div>
-</div>
-</div>
+      <p class="muted">
+        Boshqaruv paneliga kirish uchun admin parolini kiriting.
+      </p>
 
-</div>
+      <form id="loginForm">
 
-<script>
-const $=s=>document.querySelector(s);
-let token=localStorage.getItem('rovagramAdminToken')||'';
-let users=[],posts=[],reports=[];
-
-async function api(url,options={}){
-  const headers={
-    ...(options.headers||{}),
-    Authorization:'Bearer '+token
-  };
-
-  if(options.body) headers['Content-Type']='application/json';
-
-  const r=await fetch(url,{...options,headers});
-  const data=await r.json().catch(()=>({}));
-
-  if(!r.ok)throw new Error(data.error||'Xatolik');
-  return data;
-}
-
-async function login(){
-  $('#msg').textContent='';
-
-  try{
-    const r=await fetch('/api/admin/login',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        username:$('#username').value,
-        password:$('#password').value
-      })
-    });
-
-    const data=await r.json();
-
-    if(!r.ok)throw new Error(data.error||'Kirish xatosi');
-
-    token=data.token;
-    localStorage.setItem('rovagramAdminToken',token);
-
-    await refreshAll();
-  }catch(e){
-    $('#msg').textContent=e.message;
-  }
-}
-
-async function refreshAll(){
-  try{
-    const [statsData,userData,postData,reportData]=await Promise.all([
-      api('/api/admin/stats'),
-      api('/api/admin/users'),
-      api('/api/feed'),
-      api('/api/admin/reports')
-    ]);
-
-    users=userData;
-    posts=postData;
-    reports=reportData;
-
-    $('#loginBox').classList.add('hidden');
-    $('#dashboard').classList.remove('hidden');
-
-    renderStats(statsData);
-    renderUsers();
-    renderPosts();
-    renderReports();
-  }catch(e){
-    logout(false);
-    $('#msg').textContent=e.message;
-    $('#loginBox').classList.remove('hidden');
-  }
-}
-
-function renderStats(s){
-  $('#stats').innerHTML=`
-    <div class="stat">Foydalanuvchilar<strong>${s.users}</strong></div>
-    <div class="stat">Online<strong>${s.online}</strong></div>
-    <div class="stat">Postlar<strong>${s.posts}</strong></div>
-    <div class="stat">Storylar<strong>${s.stories}</strong></div>
-    <div class="stat">Ochiq shikoyatlar<strong>${s.reports}</strong></div>
-  `;
-}
-
-function renderUsers(){
-  const q=$('#userSearch').value.toLowerCase();
-
-  const list=users.filter(u=>
-    u.username.toLowerCase().includes(q)||
-    (u.displayName||'').toLowerCase().includes(q)
-  );
-
-  $('#users').innerHTML=list.map(u=>`
-    <div class="item">
-      <div>
-        <strong>@${escapeHTML(u.username)}</strong>
-        <div class="muted">${escapeHTML(u.displayName||u.username)}</div>
-        <div class="muted">
-          ${u.online?'🟢 Online':'⚪ Offline'}
-          · ${u.banned?'🚫 Bloklangan':'✅ Faol'}
+        <div class="field">
+          <label>Username</label>
+          <input
+            id="username"
+            type="text"
+            value="admin"
+            autocomplete="username"
+            required
+          >
         </div>
-      </div>
-      <button class="${u.banned?'':'danger'}"
-        onclick="toggleBan('${u.id}')">
-        ${u.banned?'Blokdan chiqarish':'Bloklash'}
-      </button>
+
+        <div class="field">
+          <label>Admin paroli</label>
+          <input
+            id="password"
+            type="password"
+            placeholder="Parolni kiriting"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+
+        <button class="primary" type="submit">
+          Panelga kirish
+        </button>
+
+      </form>
+
+      <div id="msg"></div>
+
     </div>
-  `).join('')||'<p class="muted">Foydalanuvchi topilmadi.</p>';
-}
+  </section>
 
-function renderPosts(){
-  $('#posts').innerHTML=posts.map(p=>`
-    <div class="item">
-      <div>
-        <strong>@${escapeHTML(p.user?.username||'user')}</strong>
-        <div class="muted">${escapeHTML(p.caption||'')}</div>
-        <div class="muted">
-          ❤️ ${(p.likes||[]).length} · 💬 ${(p.comments||[]).length}
-        </div>
+  <!-- DASHBOARD -->
+
+  <section id="dashboard" class="dashboard hidden">
+
+    <header class="topbar">
+
+      <div class="logo">ROVA<span>GRAM</span></div>
+
+      <div class="top-right">
+        <div class="admin-badge">ADMIN PANEL</div>
+        <button class="logout" id="logoutBtn" type="button">
+          Chiqish
+        </button>
       </div>
-      <button class="danger" onclick="deletePost('${p.id}')">
-        Postni o‘chirish
-      </button>
-    </div>
-  `).join('')||'<p class="muted">Postlar yo‘q.</p>';
-}
 
-function renderReports(){
-  $('#reports').innerHTML=reports.map(r=>{
-    const reporter=users.find(u=>u.id===r.reporterId);
-    const target=users.find(u=>u.id===r.targetId);
+    </header>
 
-    return `
-      <div class="item">
-        <div>
-          <strong>${escapeHTML(r.targetType)}</strong>
-          <div>Shikoyat: ${escapeHTML(r.reason)}</div>
-          <div class="muted">
-            Yuboruvchi: @${escapeHTML(reporter?.username||'unknown')}
-          </div>
-          <div class="muted">
-            Nishon: @${escapeHTML(target?.username||r.targetId)}
-          </div>
-          <div>${r.resolved?'✅ Hal qilingan':'🟠 Ko‘rib chiqilmoqda'}</div>
-        </div>
-        ${r.resolved?'':`
-          <button onclick="resolveReport('${r.id}')">
-            Hal qilindi
-          </button>
-        `}
+    <main class="container">
+
+      <div class="welcome">
+        <h1>Boshqaruv paneli</h1>
+        <p>ROVAGRAM platformasining administratsiya paneli.</p>
       </div>
-    `;
-  }).join('')||'<p class="muted">Shikoyatlar yo‘q.</p>';
-}
 
-async function toggleBan(id){
-  if(!confirm('Foydalanuvchi holatini o‘zgartirasizmi?'))return;
+      <!-- STATISTICS -->
 
-  try{
-    await api('/api/admin/users/'+id+'/ban',{
-      method:'POST'
-    });
-    await refreshAll();
-  }catch(e){alert(e.message)}
-}
+      <section class="stats" id="stats">
 
-async function deletePost(id){
-  if(!confirm('Postni o‘chirasizmi?'))return;
+        <div class="stat-card">
+          <div class="label">Foydalanuvchilar</div>
+          <div class="number" id="totalUsers">0</div>
+          <div class="desc">Ro'yxatdan o'tganlar</div>
+        </div>
 
-  try{
-    await api('/api/admin/posts/'+id,{
-      method:'DELETE'
-    });
-    await refreshAll();
-  }catch(e){alert(e.message)}
-}
+        <div class="stat-card">
+          <div class="label">Postlar</div>
+          <div class="number" id="totalPosts">0</div>
+          <div class="desc">Platformadagi postlar</div>
+        </div>
 
-async function resolveReport(id){
-  try{
-    await api('/api/admin/reports/'+id+'/resolve',{
-      method:'POST'
-    });
-    await refreshAll();
-  }catch(e){alert(e.message)}
-}
+        <div class="stat-card">
+          <div class="label">Online</div>
+          <div class="number" id="onlineUsers">0</div>
+          <div class="desc">Faol foydalanuvchilar</div>
+        </div>
 
-function logout(clear=true){
-  if(clear){
-    api('/api/admin/logout').catch(()=>{});
-  }
+        <div class="stat-card">
+          <div class="label">Reportlar</div>
+          <div class="number" id="totalReports">0</div>
+          <div class="desc">Kelgan shikoyatlar</div>
+        </div>
 
-  token='';
-  localStorage.removeItem('rovagramAdminToken');
-  $('#dashboard').classList.add('hidden');
-  $('#loginBox').classList.remove('hidden');
-}
+      </section>
 
-function escapeHTML(s){
-  return String(s).replace(/[&<>"']/g,c=>({
-    '&':'&amp;',
-    '<':'&lt;',
-    '>':'&gt;',
-    '"':'&quot;',
-    "'":'&#39;'
-  }[c]));
-}
+      <!-- USERS -->
 
-if(token)refreshAll();
-</script>
+      <section class="section">
+
+        <div class="section-head">
+          <h2>Foydalanuvchilar</h2>
+          <small>User management</small>
+        </div>
+
+        <div class="section-body">
+
+          <div class="toolbar">
+            <input
+              id="userSearch"
+              type="search"
+              placeholder="Foydalanuvchini qidirish..."
+            >
+
+            <select id="statusFilter">
+              <option value="all">Barchasi</option>
+              <option value="online">Online</option>
+              <option value="banned">Banlangan</option>
+            </select>
+          </div>
+
+          <div id="users" class="list">
+            <div class="empty">Foydalanuvchilar yuklanmoqda...</div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- POSTS -->
+
+      <section class="section">
+
+        <div class="section-head">
+          <h2>Postlar</h2>
+          <small>Posts management</small>
+        </div>
+
+        <div class="section-body">
+
+          <div class="toolbar">
+            <input
+              id="postSearch"
+              type="search"
+              placeholder="Postlarni qidirish..."
+            >
+          </div>
+
+          <div id="posts" class="list">
+            <div class="empty">Postlar yuklanmoqda...</div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- REPORTS -->
+
+      <section class="section">
+
+        <div class="section-head">
+          <h2>Shikoyatlar</h2>
+          <small>Reports management</small>
+        </div>
+
+        <div class="section-body">
+
+          <div id="reports" class="list">
+            <div class="empty">Shikoyatlar yuklanmoqda...</div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <div class="footer">
+        ROVAGRAM ADMIN PANEL
+      </div>
+
+    </main>
+
+  </section>
+
+  <script src="admin.js"></script>
+
 </body>
 </html>
