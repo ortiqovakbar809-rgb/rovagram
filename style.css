@@ -2928,3 +2928,61 @@ video {
   border-radius: 12px !important;
   object-fit: cover !important;
 }
+
+/* STORY MUSIC DESIGN */
+
+.story-music-card {
+  width: min(88vw, 420px);
+  padding: 28px 20px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #171a2b, #080910);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.story-music-cover {
+  width: 150px;
+  height: 150px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #6d45c5, #252044);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 15px 45px #0008;
+}
+
+.story-music-cover span {
+  font-size: 76px;
+  color: white;
+}
+
+.story-music-card h3 {
+  margin: 5px 0 0;
+  color: white;
+  font-size: 20px;
+}
+
+.story-music-card p {
+  margin: 0;
+  color: #aaa;
+}
+
+.story-music-card audio {
+  width: 100%;
+  max-width: 350px;
+  height: 48px;
+}
+
+.story-photo {
+  display: block;
+  max-width: 90vw;
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 16px;
+}
