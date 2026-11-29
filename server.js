@@ -627,19 +627,92 @@ app.get('/api/global', auth, (req, res) => {
 
 // STORIES — ROVAGRAM FIX
 
+
 app.get('/api/stories', auth, (req, res) => {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-
-  // 24 soatdan eski storylarni tozalash
-  const oldLength = db.stories.length;
 
   db.stories = db.stories.filter(s =>
     s.createdAt && s.createdAt > cutoff
   );
 
-  if (db.stories.length !== oldLength) {
-    save();
+  const audioExtensions = [
+    '.mp3', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.flac'
+  ];
+
+  const stories = db.stories
+    .map(s => {
+      const user = db.users.find(u => u.id === s.userId);
+      if (!user) return null;
+
+      const ext = path.extname(s.url || '').toLowerCase();
+
+      // Eski noto‘g‘ri saqlangan audio storylarni ham aniqlash
+      const type = audioExtensions.includes(ext)
+        ? 'audio'
+        : s.type || 'image';
+
+      return {
+        ...s,
+        type,
+        user: pub(user)
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.createdAt - b.createdAt);
+
+  save();
+  res.json(stories);
+});
+
+
+app.post('/api/stories', auth, (req, res) => {
+  const url = String(req.body.url || '').trim();
+  const requestedType = String(req.body.type || '');
+
+  if (!url.startsWith('/uploads/')) {
+    return res.status(400).json({
+      error: 'Story fayli noto‘g‘ri.'
+    });
   }
+
+  const filename = path.basename(url);
+  const filePath = path.join(UP, filename);
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({
+      error: 'Story fayli topilmadi.'
+    });
+  }
+
+  const ext = path.extname(filename).toLowerCase();
+
+  const audioExtensions = [
+    '.mp3', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.flac'
+  ];
+
+  const type = audioExtensions.includes(ext)
+    ? 'audio'
+    : requestedType === 'video'
+      ? 'video'
+      : 'image';
+
+  const story = {
+    id: uid(),
+    userId: req.user.id,
+    url: '/uploads/' + filename,
+    type,
+    createdAt: Date.now()
+  };
+
+  db.stories.push(story);
+  save();
+
+  res.json({
+    ...story,
+    user: pub(req.user)
+  });
+});
+
 
   // Story egasini topish va storylarni tartiblash
   const stories = db.stories
