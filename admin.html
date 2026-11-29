@@ -1,0 +1,278 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROVAGRAM Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080910;color:#f4f5ff;font-family:Inter,Arial,sans-serif}
+.wrap{max-width:1200px;margin:auto;padding:24px}
+.panel{background:#111321;border:1px solid #282b40;border-radius:18px;padding:22px;margin-bottom:20px}
+h1,h2{margin-top:0}
+input,button{padding:13px;border-radius:10px;border:1px solid #282b40;background:#171a2b;color:white}
+input{width:100%;margin:8px 0}
+button{cursor:pointer;background:#2563eb;border:0;font-weight:bold}
+button:hover{opacity:.85}
+.danger{background:#dc2626}
+.muted{color:#9296ad}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.stat{background:#171a2b;padding:20px;border-radius:15px}
+.stat strong{font-size:30px;display:block;margin-top:8px}
+.item{padding:15px;border-bottom:1px solid #282b40;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hidden{display:none!important}
+.badge{padding:5px 9px;border-radius:8px;background:#1d4ed8}
+#msg{color:#fca5a5}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="panel" id="loginBox">
+<h1>ROVAGRAM ADMIN</h1>
+<p class="muted">Administrator paneliga kirish</p>
+<input id="username" placeholder="Username" value="admin">
+<input id="password" type="password" placeholder="Admin paroli">
+<button onclick="login()">Kirish</button>
+<p id="msg"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+<div class="panel">
+<h1>ROVAGRAM <span class="badge">ADMIN</span></h1>
+<button onclick="refreshAll()">Yangilash</button>
+<button class="danger" onclick="logout()">Chiqish</button>
+</div>
+
+<div class="grid" id="stats"></div>
+
+<div class="panel">
+<h2>Foydalanuvchilar</h2>
+<input id="userSearch" placeholder="Foydalanuvchi qidirish..." oninput="renderUsers()">
+<div id="users"></div>
+</div>
+
+<div class="panel">
+<h2>Postlar</h2>
+<div id="posts"></div>
+</div>
+
+<div class="panel">
+<h2>Shikoyatlar</h2>
+<div id="reports"></div>
+</div>
+</div>
+
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let token=localStorage.getItem('rovagramAdminToken')||'';
+let users=[],posts=[],reports=[];
+
+async function api(url,options={}){
+  const headers={
+    ...(options.headers||{}),
+    Authorization:'Bearer '+token
+  };
+
+  if(options.body) headers['Content-Type']='application/json';
+
+  const r=await fetch(url,{...options,headers});
+  const data=await r.json().catch(()=>({}));
+
+  if(!r.ok)throw new Error(data.error||'Xatolik');
+  return data;
+}
+
+async function login(){
+  $('#msg').textContent='';
+
+  try{
+    const r=await fetch('/api/admin/login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        username:$('#username').value,
+        password:$('#password').value
+      })
+    });
+
+    const data=await r.json();
+
+    if(!r.ok)throw new Error(data.error||'Kirish xatosi');
+
+    token=data.token;
+    localStorage.setItem('rovagramAdminToken',token);
+
+    await refreshAll();
+  }catch(e){
+    $('#msg').textContent=e.message;
+  }
+}
+
+async function refreshAll(){
+  try{
+    const [statsData,userData,postData,reportData]=await Promise.all([
+      api('/api/admin/stats'),
+      api('/api/admin/users'),
+      api('/api/feed'),
+      api('/api/admin/reports')
+    ]);
+
+    users=userData;
+    posts=postData;
+    reports=reportData;
+
+    $('#loginBox').classList.add('hidden');
+    $('#dashboard').classList.remove('hidden');
+
+    renderStats(statsData);
+    renderUsers();
+    renderPosts();
+    renderReports();
+  }catch(e){
+    logout(false);
+    $('#msg').textContent=e.message;
+    $('#loginBox').classList.remove('hidden');
+  }
+}
+
+function renderStats(s){
+  $('#stats').innerHTML=`
+    <div class="stat">Foydalanuvchilar<strong>${s.users}</strong></div>
+    <div class="stat">Online<strong>${s.online}</strong></div>
+    <div class="stat">Postlar<strong>${s.posts}</strong></div>
+    <div class="stat">Storylar<strong>${s.stories}</strong></div>
+    <div class="stat">Ochiq shikoyatlar<strong>${s.reports}</strong></div>
+  `;
+}
+
+function renderUsers(){
+  const q=$('#userSearch').value.toLowerCase();
+
+  const list=users.filter(u=>
+    u.username.toLowerCase().includes(q)||
+    (u.displayName||'').toLowerCase().includes(q)
+  );
+
+  $('#users').innerHTML=list.map(u=>`
+    <div class="item">
+      <div>
+        <strong>@${escapeHTML(u.username)}</strong>
+        <div class="muted">${escapeHTML(u.displayName||u.username)}</div>
+        <div class="muted">
+          ${u.online?'🟢 Online':'⚪ Offline'}
+          · ${u.banned?'🚫 Bloklangan':'✅ Faol'}
+        </div>
+      </div>
+      <button class="${u.banned?'':'danger'}"
+        onclick="toggleBan('${u.id}')">
+        ${u.banned?'Blokdan chiqarish':'Bloklash'}
+      </button>
+    </div>
+  `).join('')||'<p class="muted">Foydalanuvchi topilmadi.</p>';
+}
+
+function renderPosts(){
+  $('#posts').innerHTML=posts.map(p=>`
+    <div class="item">
+      <div>
+        <strong>@${escapeHTML(p.user?.username||'user')}</strong>
+        <div class="muted">${escapeHTML(p.caption||'')}</div>
+        <div class="muted">
+          ❤️ ${(p.likes||[]).length} · 💬 ${(p.comments||[]).length}
+        </div>
+      </div>
+      <button class="danger" onclick="deletePost('${p.id}')">
+        Postni o‘chirish
+      </button>
+    </div>
+  `).join('')||'<p class="muted">Postlar yo‘q.</p>';
+}
+
+function renderReports(){
+  $('#reports').innerHTML=reports.map(r=>{
+    const reporter=users.find(u=>u.id===r.reporterId);
+    const target=users.find(u=>u.id===r.targetId);
+
+    return `
+      <div class="item">
+        <div>
+          <strong>${escapeHTML(r.targetType)}</strong>
+          <div>Shikoyat: ${escapeHTML(r.reason)}</div>
+          <div class="muted">
+            Yuboruvchi: @${escapeHTML(reporter?.username||'unknown')}
+          </div>
+          <div class="muted">
+            Nishon: @${escapeHTML(target?.username||r.targetId)}
+          </div>
+          <div>${r.resolved?'✅ Hal qilingan':'🟠 Ko‘rib chiqilmoqda'}</div>
+        </div>
+        ${r.resolved?'':`
+          <button onclick="resolveReport('${r.id}')">
+            Hal qilindi
+          </button>
+        `}
+      </div>
+    `;
+  }).join('')||'<p class="muted">Shikoyatlar yo‘q.</p>';
+}
+
+async function toggleBan(id){
+  if(!confirm('Foydalanuvchi holatini o‘zgartirasizmi?'))return;
+
+  try{
+    await api('/api/admin/users/'+id+'/ban',{
+      method:'POST'
+    });
+    await refreshAll();
+  }catch(e){alert(e.message)}
+}
+
+async function deletePost(id){
+  if(!confirm('Postni o‘chirasizmi?'))return;
+
+  try{
+    await api('/api/admin/posts/'+id,{
+      method:'DELETE'
+    });
+    await refreshAll();
+  }catch(e){alert(e.message)}
+}
+
+async function resolveReport(id){
+  try{
+    await api('/api/admin/reports/'+id+'/resolve',{
+      method:'POST'
+    });
+    await refreshAll();
+  }catch(e){alert(e.message)}
+}
+
+function logout(clear=true){
+  if(clear){
+    api('/api/admin/logout').catch(()=>{});
+  }
+
+  token='';
+  localStorage.removeItem('rovagramAdminToken');
+  $('#dashboard').classList.add('hidden');
+  $('#loginBox').classList.remove('hidden');
+}
+
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g,c=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  }[c]));
+}
+
+if(token)refreshAll();
+</script>
+</body>
+</html>
