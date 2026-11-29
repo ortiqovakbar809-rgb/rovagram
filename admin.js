@@ -244,6 +244,17 @@ function esc(s) {
   }[c]));
 }
 
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await login();
+});
+
+$('#logoutBtn')?.addEventListener('click', () => logout());
+
+$('#userSearch')?.addEventListener('input', renderUsers);
+$('#statusFilter')?.addEventListener('change', renderUsers);
+$('#postSearch')?.addEventListener('input', renderPosts);
+
 if (token) {
   refreshAll();
 }
