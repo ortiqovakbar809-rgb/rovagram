@@ -2896,3 +2896,35 @@ video {
     max-height: 75vh;
   }
 }
+/* ROVAGRAM — STORY MUSIC PLAYER FIX */
+
+.story-viewer audio,
+.story-box audio,
+.story-music audio,
+.story-audio audio {
+  display: block !important;
+  width: min(90vw, 420px) !important;
+  max-width: 100% !important;
+  height: 54px !important;
+  object-fit: contain !important;
+  border-radius: 14px !important;
+  background: #171a2b !important;
+}
+
+/* Musiqa playeridagi katta logotipni yashirish */
+.story-viewer img:not(.avatar),
+.story-box img:not(.avatar) {
+  max-width: 90vw;
+  max-height: 80vh;
+}
+
+/* Player ichidagi elementlar */
+.story-viewer .music-cover,
+.story-box .music-cover {
+  width: 64px !important;
+  height: 64px !important;
+  max-width: 64px !important;
+  max-height: 64px !important;
+  border-radius: 12px !important;
+  object-fit: cover !important;
+}
