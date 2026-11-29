@@ -1628,6 +1628,7 @@ function rvCreateSettings() {
 
 /* INITIALIZATION */
 
+
 function rvInitialize() {
   rvSetTheme(
     localStorage.getItem('rovagramTheme') || 'dark'
@@ -1638,10 +1639,13 @@ function rvInitialize() {
   const language = document.querySelector('#rvLanguage');
 
   if (language) {
-    language.value = rvGetLang();
+    const savedLang = localStorage.getItem('rovagramLang') || 'uz';
 
-    language.onchange = e =>
+    language.value = savedLang;
+
+    language.onchange = e => {
       rvSetLang(e.target.value);
+    };
   }
 
   rvTranslatePage();
