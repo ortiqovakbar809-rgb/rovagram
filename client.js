@@ -411,10 +411,11 @@ async function loadStories() {
   }
 }
 
+
 async function addStory() {
   const f = document.createElement('input');
   f.type = 'file';
-  f.accept = 'image/*,video/*';
+  f.accept = 'image/*,video/*,audio/*';
 
   f.onchange = async () => {
     const file = f.files[0];
@@ -425,22 +426,27 @@ async function addStory() {
       fd.append('media', file);
 
       const up = await api('/api/upload', {
-        method:'POST',
-        body:fd
+        method: 'POST',
+        body: fd
       });
 
+      let type = 'image';
+
+      if (up.mimetype.startsWith('video/')) {
+        type = 'video';
+      } else if (up.mimetype.startsWith('audio/')) {
+        type = 'audio';
+      }
+
       await api('/api/stories', {
-        method:'POST',
-        body:JSON.stringify({
-          url:up.url,
-          type:up.mimetype.startsWith('video/')
-            ? 'video'
-            : 'image'
+        method: 'POST',
+        body: JSON.stringify({
+          url: up.url,
+          type
         })
       });
 
       await loadStories();
-
       alert('Story muvaffaqiyatli joylandi!');
     } catch (e) {
       alert(e.message);
@@ -448,62 +454,6 @@ async function addStory() {
   };
 
   f.click();
-}
-
-
-
-function viewStory(s) {
-  if (!s) return;
-
-  const v = $('#storyViewer');
-  if (!v) return;
-
-  v.hidden = false;
-
-  const audioUrl =
-    s.audioUrl ||
-    s.musicUrl ||
-    s.audio?.url ||
-    s.music?.url;
-
-  const isVideo = s.type === 'video';
-
-  v.innerHTML = `
-    <div class="story-back" data-close></div>
-
-    <section class="story-box story-box-modern">
-      <button class="modal-close" data-close>×</button>
-
-      <div class="story-user">
-        <img src="${esc(img(s.user?.avatar))}">
-        <b>@${esc(s.user?.username || 'user')}</b>
-      </div>
-
-      ${
-        audioUrl
-          ? `
-            <div class="story-music-card">
-              <div class="story-music-note">♫</div>
-              <h3>${esc(s.title || s.music?.title || 'Musiqa')}</h3>
-              <p>${esc(s.artist || s.music?.artist || 'ROVAGRAM')}</p>
-              <audio src="${esc(audioUrl)}" controls autoplay></audio>
-            </div>
-          `
-          : isVideo
-            ? `<video src="${esc(s.url)}" autoplay controls playsinline></video>`
-            : `<img class="story-photo" src="${esc(s.url)}" alt="Story">`
-      }
-
-      <small>24 soatlik story</small>
-    </section>
-  `;
-
-  v.querySelectorAll('[data-close]').forEach(el => {
-    el.onclick = () => {
-      v.querySelectorAll('audio,video').forEach(media => media.pause());
-      v.hidden = true;
-    };
-  });
 }
 
 
