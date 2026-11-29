@@ -625,8 +625,8 @@ app.get('/api/global', auth, (req, res) => {
   res.json(db.global.slice(-150));
 });
 
-// STORIES — ROVAGRAM FIX
 
+// STORIES — ROVAGRAM FIX
 
 app.get('/api/stories', auth, (req, res) => {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -636,20 +636,28 @@ app.get('/api/stories', auth, (req, res) => {
   );
 
   const audioExtensions = [
-    '.mp3', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.flac'
+    '.mp3',
+    '.wav',
+    '.ogg',
+    '.m4a',
+    '.aac',
+    '.opus',
+    '.flac'
   ];
 
   const stories = db.stories
     .map(s => {
       const user = db.users.find(u => u.id === s.userId);
+
       if (!user) return null;
 
       const ext = path.extname(s.url || '').toLowerCase();
 
-      // Eski noto‘g‘ri saqlangan audio storylarni ham aniqlash
       const type = audioExtensions.includes(ext)
         ? 'audio'
-        : s.type || 'image';
+        : ['image', 'video', 'audio'].includes(s.type)
+          ? s.type
+          : 'image';
 
       return {
         ...s,
@@ -664,9 +672,9 @@ app.get('/api/stories', auth, (req, res) => {
   res.json(stories);
 });
 
-
 app.post('/api/stories', auth, (req, res) => {
   const url = String(req.body.url || '').trim();
+
   const type = ['image', 'video', 'audio'].includes(req.body.type)
     ? req.body.type
     : 'image';
@@ -681,7 +689,7 @@ app.post('/api/stories', auth, (req, res) => {
   const filePath = path.join(UP, filename);
 
   if (!fs.existsSync(filePath)) {
-    return res.status(400).json({
+    return res.status(404).json({
       error: 'Story fayli topilmadi.'
     });
   }
@@ -690,64 +698,6 @@ app.post('/api/stories', auth, (req, res) => {
     id: uid(),
     userId: req.user.id,
     url: '/uploads/' + filename,
-    type,
-    createdAt: Date.now()
-  };
-
-  db.stories.push(story);
-  save();
-
-  res.json({
-    ...story,
-    user: pub(req.user)
-  });
-});
-
-  // Story egasini topish va storylarni tartiblash
-  const stories = db.stories
-    .map(s => {
-      const user = db.users.find(u => u.id === s.userId);
-
-      if (!user) return null;
-
-      return {
-        ...s,
-        user: pub(user)
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.createdAt - b.createdAt);
-
-  res.json(stories);
-});
-
-
-app.post('/api/stories', auth, (req, res) => {
-  const url = String(req.body.url || '').trim();
-  const type = req.body.type === 'video' ? 'video' : 'image';
-
-  // Fayl manzilini tekshirish
-  if (!url.startsWith('/uploads/')) {
-    return res.status(400).json({
-      error: 'Story fayli noto‘g‘ri.'
-    });
-  }
-
-  // Fayl nomini xavfsiz tekshirish
-  const filename = path.basename(url);
-  const filePath = path.join(UP, filename);
-
-  if (!fs.existsSync(filePath)) {
-    return res.status(400).json({
-      error: 'Story fayli topilmadi.'
-    });
-  }
-
-  // Story yaratish
-  const story = {
-    id: uid(),
-    userId: req.user.id,
-    url,
     type,
     createdAt: Date.now()
   };
