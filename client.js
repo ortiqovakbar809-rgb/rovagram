@@ -17,7 +17,13 @@ const api = async (url, opts = {}) => {
   };
 
   const r = await fetch(url, opts);
-  const d = await r.json();
+
+  let d;
+  try {
+    d = await r.json();
+  } catch {
+    d = {};
+  }
 
   if (!r.ok) throw Error(d.error || 'Xatolik');
   return d;
@@ -73,6 +79,7 @@ function startSidebarFix() {
   if (!sidebar) return;
 
   removeSidebarTelegram();
+
   sidebarObserver.observe(sidebar, {
     childList:true,
     subtree:true
@@ -100,7 +107,8 @@ async function boot() {
     });
 
     home();
-  } catch {
+  } catch (e) {
+    console.error('Boot xatosi:', e);
     localStorage.removeItem('vyroToken');
     showAuth();
   }
@@ -201,7 +209,8 @@ function navigate(view) {
 }
 
 function title(t) {
-  $('#pageTitle').textContent = t;
+  const el = $('#pageTitle');
+  if (el) el.textContent = t;
 }
 
 function ensureNavigation() {
@@ -216,9 +225,24 @@ function ensureNavigation() {
     ['reels','Reels']
   ];
 
-  const ordered = [];
+  // Eski va takroriy tugmalarni olib tashlash
+  const allowed = [...defs.map(x => x[0]), 'profile'];
 
-  defs.forEach(([key,label]) => {
+  sidebar.querySelectorAll('[data-view]').forEach(el => {
+    if (!allowed.includes(el.dataset.view)) {
+      el.remove();
+    }
+  });
+
+  // Takroriy Post joylash tugmalarini tozalash
+  const createButtons = sidebar.querySelectorAll('#createPostNav');
+
+  createButtons.forEach((el, index) => {
+    if (index > 0) el.remove();
+  });
+
+  // Asosiy navigatsiya tugmalari
+  defs.forEach(([key, label]) => {
     let b = sidebar.querySelector(`[data-view="${key}"]`);
 
     if (!b) {
@@ -228,14 +252,18 @@ function ensureNavigation() {
     }
 
     b.type = 'button';
+    b.className = 'nav';
+    b.dataset.view = key;
+
     b.innerHTML = `
       <span class="nav-symbol">${icon(key)}</span>
       <span>${label}</span>
     `;
 
-    ordered.push(b);
+    sidebar.appendChild(b);
   });
 
+  // Bitta Post joylash tugmasi
   let create = $('#createPostNav');
 
   if (!create) {
@@ -245,13 +273,16 @@ function ensureNavigation() {
   }
 
   create.type = 'button';
+  create.className = 'nav';
+
   create.innerHTML = `
     <span class="nav-symbol">${icon('add')}</span>
     <span>Post joylash</span>
   `;
 
-  ordered.push(create);
+  sidebar.appendChild(create);
 
+  // Profil tugmasi
   let profile = sidebar.querySelector('[data-view="profile"]');
 
   if (!profile) {
@@ -261,27 +292,17 @@ function ensureNavigation() {
   }
 
   profile.type = 'button';
+  profile.className = 'nav';
+  profile.dataset.view = 'profile';
+
   profile.innerHTML = `
     <span class="nav-symbol">${icon('profile')}</span>
     <span>Profil</span>
   `;
 
-  ordered.push(profile);
+  sidebar.appendChild(profile);
 
-  ordered.forEach(el => sidebar.appendChild(el));
-
-  sidebar.querySelectorAll('a,button').forEach(el => {
-    const text = (el.textContent || '').trim().toLowerCase();
-    const href = el.getAttribute('href') || '';
-
-    if (
-      text === 'telegram' ||
-      href.includes('t.me/rovagram_uz')
-    ) {
-      el.remove();
-    }
-  });
-
+  removeSidebarTelegram();
   setupNavigationHandlers();
 }
 
@@ -307,9 +328,13 @@ function home() {
 
   $('#view').innerHTML = `
     <div class="stories-wrap">
-      <div class="stories" id="stories"></div>
+      <div class="stories" id="stories">
+        <div class="empty">Storylar yuklanmoqda...</div>
+      </div>
+
       <button class="small-btn story-add" id="addStory">
-        <span class="inline-icon">${icon('add')}</span> Story
+        <span class="inline-icon">${icon('add')}</span>
+        Story
       </button>
     </div>
 
@@ -326,26 +351,64 @@ function home() {
   $('#addStory').onclick = addStory;
 }
 
+// STORIES
+
 async function loadStories() {
+  const box = $('#stories');
+  if (!box) return;
+
   try {
     const list = await api('/api/stories');
-    const own = {id:'own', user:me, own:true};
 
-    $('#stories').innerHTML = [own, ...list].map(s => `
-      <button class="story" data-story="${esc(s.id)}" data-own="${s.own ? '1' : '0'}">
+    if (!Array.isArray(list)) {
+      throw Error('Story ma’lumotlari noto‘g‘ri');
+    }
+
+    const stories = [
+      {id:'own', user:me, own:true},
+      ...list
+    ];
+
+    box.innerHTML = stories.map(s => `
+      <button class="story"
+        data-story="${esc(s.id)}"
+        data-own="${s.own ? '1' : '0'}">
+
         <span class="story-ring">
           <img src="${esc(img(s.user?.avatar))}">
         </span>
-        <small>${s.own ? 'Story qo‘shish' : esc(s.user?.username)}</small>
+
+        <small>
+          ${s.own ? 'Story qo‘shish' : esc(s.user?.username || 'user')}
+        </small>
       </button>
     `).join('');
 
-    $('#stories').querySelectorAll('[data-story]').forEach(b => {
-      b.onclick = () => b.dataset.own === '1'
-        ? addStory()
-        : viewStory(list.find(x => x.id === b.dataset.story));
+    box.querySelectorAll('[data-story]').forEach(b => {
+      b.onclick = () => {
+        if (b.dataset.own === '1') {
+          addStory();
+        } else {
+          const story = list.find(
+            x => String(x.id) === String(b.dataset.story)
+          );
+
+          viewStory(story);
+        }
+      };
     });
-  } catch {}
+
+  } catch (e) {
+    console.error('Story xatosi:', e);
+
+    if ($('#stories')) {
+      box.innerHTML = `
+        <div class="empty">
+          Storylarni yuklab bo‘lmadi
+        </div>
+      `;
+    }
+  }
 }
 
 async function addStory() {
@@ -370,11 +433,15 @@ async function addStory() {
         method:'POST',
         body:JSON.stringify({
           url:up.url,
-          type:up.mimetype.startsWith('video') ? 'video' : 'image'
+          type:up.mimetype.startsWith('video/')
+            ? 'video'
+            : 'image'
         })
       });
 
-      loadStories();
+      await loadStories();
+
+      alert('Story muvaffaqiyatli joylandi!');
     } catch (e) {
       alert(e.message);
     }
@@ -387,25 +454,38 @@ function viewStory(s) {
   if (!s) return;
 
   const v = $('#storyViewer');
+  if (!v) return;
+
   v.hidden = false;
 
   v.innerHTML = `
     <div class="story-back" data-close></div>
+
     <section class="story-box">
       <button class="modal-close" data-close>×</button>
+
       <div class="story-user">
         <img src="${esc(img(s.user?.avatar))}">
-        <b>@${esc(s.user?.username)}</b>
+        <b>@${esc(s.user?.username || 'user')}</b>
       </div>
-      ${s.type === 'video'
-        ? `<video src="${esc(s.url)}" autoplay controls playsinline></video>`
-        : `<img src="${esc(s.url)}">`}
+
+      ${
+        s.type === 'video'
+          ? `<video src="${esc(s.url)}" autoplay controls playsinline></video>`
+          : `<img src="${esc(s.url)}">`
+      }
+
       <small>24 soatlik story</small>
     </section>
   `;
 
   v.querySelectorAll('[data-close]').forEach(x => {
-    x.onclick = () => v.hidden = true;
+    x.onclick = () => {
+      const video = v.querySelector('video');
+      if (video) video.pause();
+
+      v.hidden = true;
+    };
   });
 }
 
@@ -427,6 +507,7 @@ async function loadFeed() {
           await api('/api/posts/' + b.dataset.like + '/like', {
             method:'POST'
           });
+
           loadFeed();
         } catch (e) {
           alert(e.message);
@@ -449,12 +530,12 @@ async function loadFeed() {
       };
     });
 
-    // POST VIEW HISOBLASH
     observePostViews(f);
 
   } catch (e) {
     if ($('#feed')) {
-      $('#feed').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+      $('#feed').innerHTML =
+        `<div class="empty">${esc(e.message)}</div>`;
     }
   }
 }
@@ -466,8 +547,10 @@ function postHTML(p) {
 
   return `
     <article class="feed-card panel" data-view-post="${esc(p.id)}">
+
       <button class="feed-author" data-user="${esc(p.user?.id || '')}">
         <img src="${esc(img(p.user?.avatar))}">
+
         <span>
           <b>${esc(p.user?.displayName || p.user?.username || 'user')}</b>
           <small>@${esc(p.user?.username || 'user')}</small>
@@ -479,6 +562,7 @@ function postHTML(p) {
       <p class="caption">${esc(p.caption || '')}</p>
 
       <div class="feed-actions">
+
         <button class="small-btn" data-like="${esc(p.id)}">
           ♥ ${p.likes?.length || 0}
         </button>
@@ -491,7 +575,7 @@ function postHTML(p) {
           ↗ Uzatish
         </button>
 
-        <span class="post-views" title="Ko'rishlar">
+        <span class="post-views" title="Ko‘rishlar">
           <svg viewBox="0 0 24 24" width="18" height="18"
             fill="none" stroke="currentColor" stroke-width="1.8">
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
@@ -502,6 +586,7 @@ function postHTML(p) {
             ${p.viewsCount || 0}
           </span>
         </span>
+
       </div>
     </article>
   `;
@@ -529,7 +614,7 @@ function observePostViews(container) {
       countPostView(card);
     });
   }, {
-    threshold: 0.5
+    threshold:0.5
   });
 
   cards.forEach(card => observer.observe(card));
@@ -545,7 +630,7 @@ async function countPostView(card) {
   try {
     const result = await api(
       '/api/posts/' + encodeURIComponent(postId) + '/view',
-      { method:'POST' }
+      {method:'POST'}
     );
 
     const count = card.querySelector('[data-view-count]');
@@ -571,8 +656,11 @@ async function commentPost(id) {
       body:JSON.stringify({text})
     });
 
-    if ($('#reelsFeed')) loadReels();
-    else loadFeed();
+    if ($('#reelsFeed')) {
+      loadReels();
+    } else {
+      loadFeed();
+    }
   } catch (e) {
     alert(e.message);
   }
@@ -599,21 +687,37 @@ async function sharePost(id) {
       <div class="share-backdrop" data-share-close></div>
 
       <section class="share-content">
-        <button class="modal-close" data-share-close aria-label="Yopish">×</button>
+
+        <button class="modal-close"
+          data-share-close
+          aria-label="Yopish">×</button>
+
         <h3>Kimga yuboramiz?</h3>
-        <p class="muted">Avval yozishgan foydalanuvchilaringiz</p>
+
+        <p class="muted">
+          Avval yozishgan foydalanuvchilaringiz
+        </p>
 
         <div class="share-contacts">
-          ${list.map(u => `
-            <button class="share-contact" data-share-user="${esc(u.id)}">
-              <img src="${esc(img(u.avatar))}">
-              <span>
-                <b>${esc(u.displayName || u.username)}</b>
-                <small>@${esc(u.username)}</small>
-              </span>
-              <span class="share-arrow">›</span>
-            </button>
-          `).join('') || '<div class="empty">Hali chatlaringiz yo‘q</div>'}
+
+          ${
+            list.map(u => `
+              <button class="share-contact"
+                data-share-user="${esc(u.id)}">
+
+                <img src="${esc(img(u.avatar))}">
+
+                <span>
+                  <b>${esc(u.displayName || u.username)}</b>
+                  <small>@${esc(u.username)}</small>
+                </span>
+
+                <span class="share-arrow">›</span>
+              </button>
+            `).join('') ||
+            '<div class="empty">Hali chatlaringiz yo‘q</div>'
+          }
+
         </div>
       </section>
     `;
@@ -625,8 +729,10 @@ async function sharePost(id) {
     modal.querySelectorAll('[data-share-user]').forEach(x => {
       x.onclick = () => {
         location.href =
-          '/chat.html?with=' + encodeURIComponent(x.dataset.shareUser) +
-          '&share=' + encodeURIComponent(id);
+          '/chat.html?with=' +
+          encodeURIComponent(x.dataset.shareUser) +
+          '&share=' +
+          encodeURIComponent(id);
       };
     });
 
@@ -641,19 +747,29 @@ function createPost() {
   title('Post joylash');
 
   $('#view').innerHTML = `
-    <div class="panel" style="max-width:550px;margin:auto;padding:22px;border-radius:22px">
+    <div class="panel"
+      style="max-width:550px;margin:auto;padding:22px;border-radius:22px">
+
       <h2 style="margin-top:0">
-        <span class="inline-icon">${icon('add')}</span> Yangi post
+        <span class="inline-icon">${icon('add')}</span>
+        Yangi post
       </h2>
 
-      <input id="postMedia" type="file" accept="image/*,video/*" style="width:100%">
+      <input id="postMedia"
+        type="file"
+        accept="image/*,video/*"
+        style="width:100%">
+
       <div id="postPreview" style="margin-top:15px"></div>
 
-      <textarea id="postCaption" maxlength="500"
+      <textarea id="postCaption"
+        maxlength="500"
         placeholder="Nimalar bilan bo‘lishmoqchisiz?"
         style="width:100%;min-height:120px;margin-top:16px;padding:14px;border-radius:15px;resize:vertical"></textarea>
 
-      <button class="primary" id="publishPost" style="width:100%;margin-top:15px">
+      <button class="primary"
+        id="publishPost"
+        style="width:100%;margin-top:15px">
         Postni joylash
       </button>
 
@@ -677,12 +793,18 @@ function createPost() {
       const video = document.createElement('video');
       video.src = url;
       video.controls = true;
-      video.style.cssText = 'width:100%;max-height:400px;border-radius:15px';
+
+      video.style.cssText =
+        'width:100%;max-height:400px;border-radius:15px';
+
       preview.appendChild(video);
     } else {
       const image = document.createElement('img');
       image.src = url;
-      image.style.cssText = 'width:100%;max-height:400px;object-fit:contain;border-radius:15px';
+
+      image.style.cssText =
+        'width:100%;max-height:400px;object-fit:contain;border-radius:15px';
+
       preview.appendChild(image);
     }
   };
@@ -712,11 +834,14 @@ function createPost() {
         body:JSON.stringify({
           url:up.url,
           caption:$('#postCaption').value,
-          type:up.mimetype.startsWith('video/') ? 'video' : 'image'
+          type:up.mimetype.startsWith('video/')
+            ? 'video'
+            : 'image'
         })
       });
 
       status.textContent = 'Post muvaffaqiyatli joylandi!';
+
       setActiveNav('home');
       home();
 
@@ -739,7 +864,10 @@ async function reels() {
         <h3>Reels</h3>
         <p>Qisqa videolar lentasi</p>
       </div>
-      <button class="small-btn" id="reelsRefresh">Yangilash</button>
+
+      <button class="small-btn" id="reelsRefresh">
+        Yangilash
+      </button>
     </div>
 
     <div class="reels-feed" id="reelsFeed">
@@ -760,16 +888,25 @@ async function loadReels() {
 
     box.innerHTML = list.map(p => `
       <article class="reel-card">
-        <video src="${esc(p.url)}" controls playsinline preload="metadata"></video>
+
+        <video
+          src="${esc(p.url)}"
+          controls
+          playsinline
+          preload="metadata">
+        </video>
 
         <div class="reel-overlay">
-          <button class="reel-author" data-reel-user="${esc(p.user?.id || '')}">
+
+          <button class="reel-author"
+            data-reel-user="${esc(p.user?.id || '')}">
             @${esc(p.user?.username || 'user')}
           </button>
 
           <p>${esc(p.caption || '')}</p>
 
           <div class="reel-actions">
+
             <button data-reel-like="${esc(p.id)}">
               ♥ ${(p.likes || []).length}
             </button>
@@ -781,6 +918,7 @@ async function loadReels() {
             <button data-reel-share="${esc(p.id)}">
               Ulashish
             </button>
+
           </div>
         </div>
       </article>
@@ -800,6 +938,7 @@ async function loadReels() {
           await api('/api/posts/' + b.dataset.reelLike + '/like', {
             method:'POST'
           });
+
           loadReels();
         } catch (e) {
           alert(e.message);
@@ -830,31 +969,51 @@ function people() {
   title('Qidiruv');
 
   $('#view').innerHTML = `
-    <input class="search" id="searchUsers" placeholder="Nik yoki ism qidirish...">
-    <div class="grid" id="peopleGrid" style="margin-top:18px"></div>
+    <input class="search"
+      id="searchUsers"
+      placeholder="Nik yoki ism qidirish...">
+
+    <div class="grid"
+      id="peopleGrid"
+      style="margin-top:18px">
+    </div>
   `;
 
   loadUsers();
 
-  $('#searchUsers').oninput = e => loadUsers(e.target.value);
+  $('#searchUsers').oninput = e => {
+    loadUsers(e.target.value);
+  };
 }
 
 async function loadUsers(q = '') {
   try {
-    const users = await api('/api/users?q=' + encodeURIComponent(q));
+    const users = await api(
+      '/api/users?q=' + encodeURIComponent(q)
+    );
+
     const grid = $('#peopleGrid');
     if (!grid) return;
 
     grid.innerHTML = users.map(u => `
       <article class="user-card">
-        <img class="avatar" src="${esc(img(u.avatar))}">
+
+        <img class="avatar"
+          src="${esc(img(u.avatar))}">
+
         <div class="meta">
           <b>${esc(u.displayName)}</b>
           <span class="muted">@${esc(u.username)}</span>
         </div>
-        <button class="small-btn" data-open-user="${esc(u.id)}">Profil</button>
+
+        <button class="small-btn"
+          data-open-user="${esc(u.id)}">
+          Profil
+        </button>
+
       </article>
-    `).join('') || '<div class="empty">Foydalanuvchi topilmadi</div>';
+    `).join('') ||
+      '<div class="empty">Foydalanuvchi topilmadi</div>';
 
     grid.querySelectorAll('[data-open-user]').forEach(b => {
       b.onclick = () => {
@@ -884,27 +1043,41 @@ async function chats() {
   try {
     const list = await api('/api/chats');
     const box = $('#chatList');
+
     if (!box) return;
 
     box.innerHTML = list.map(x => `
-      <a class="chat-item" href="/chat.html?with=${encodeURIComponent(x.id)}">
+      <a class="chat-item"
+        href="/chat.html?with=${encodeURIComponent(x.id)}">
+
         <img src="${esc(img(x.avatar))}">
+
         <span>
           <b>${esc(x.displayName)}</b>
           <small>@${esc(x.username)}</small>
-          <p>${esc(
-            x.lastMessage?.text ||
-            (x.lastMessage?.postId
-              ? 'Post yuborildi'
-              : x.lastMessage?.audioUrl
-                ? 'Ovozli xabar'
-                : '')
-          )}</p>
+
+          <p>
+            ${esc(
+              x.lastMessage?.text ||
+              (x.lastMessage?.postId
+                ? 'Post yuborildi'
+                : x.lastMessage?.audioUrl
+                  ? 'Ovozli xabar'
+                  : '')
+            )}
+          </p>
         </span>
-        ${x.unread ? `<b class="unread-count">${x.unread}</b>` : ''}
+
+        ${x.unread
+          ? `<b class="unread-count">${x.unread}</b>`
+          : ''
+        }
+
         <i class="${x.online ? 'online-dot' : ''}"></i>
+
       </a>
-    `).join('') || '<div class="empty">Hali shaxsiy chat yo‘q</div>';
+    `).join('') ||
+      '<div class="empty">Hali shaxsiy chat yo‘q</div>';
 
   } catch (e) {
     if ($('#chatList')) {
@@ -920,18 +1093,49 @@ function globalChat() {
   globalSeen = new Set();
 
   $('#view').innerHTML = `
-    <div class="chat-shell" style="display:flex;flex-direction:column;height:calc(100dvh - 150px);min-height:400px">
-      <div class="chat-head">ROVAGRAM Global</div>
-      <div id="globalStatus" class="muted" style="padding:8px 14px">Ulanmoqda...</div>
-      <div id="globalMessages" class="messages" style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:16px"></div>
+    <div class="chat-shell"
+      style="display:flex;flex-direction:column;height:calc(100dvh - 150px);min-height:400px">
+
+      <div class="chat-head">
+        ROVAGRAM Global
+      </div>
+
+      <div id="globalStatus"
+        class="muted"
+        style="padding:8px 14px">
+        Ulanmoqda...
+      </div>
+
+      <div id="globalMessages"
+        class="messages"
+        style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:16px">
+      </div>
 
       <form class="composer" id="globalForm">
-        <input id="globalInput" placeholder="Global chatga yozing..." maxlength="1000" autocomplete="off">
 
-        <button class="primary" id="globalSend" type="submit" aria-label="Yuborish">
-          <svg viewBox="0 0 24 24" width="20" height="20">
-            <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <input id="globalInput"
+          placeholder="Global chatga yozing..."
+          maxlength="1000"
+          autocomplete="off">
+
+        <button class="primary"
+          id="globalSend"
+          type="submit"
+          aria-label="Yuborish">
+
+          <svg viewBox="0 0 24 24"
+            width="20"
+            height="20">
+
+            <path
+              d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"/>
           </svg>
+
         </button>
       </form>
     </div>
@@ -961,12 +1165,16 @@ function globalChat() {
   socket.off('connect', globalConnected);
   socket.on('connect', globalConnected);
 
-  if (socket.connected) globalConnected();
+  if (socket.connected) {
+    globalConnected();
+  }
 
   api('/api/global').then(ms => {
     if (!$('#globalMessages')) return;
+
     box.innerHTML = '';
     globalSeen.clear();
+
     ms.forEach(addGlobal);
   }).catch(e => {
     status.textContent = e.message;
@@ -985,6 +1193,7 @@ function globalChat() {
 
     input.value = '';
     input.focus();
+
     send.disabled = false;
   };
 }
@@ -998,13 +1207,16 @@ function addGlobal(m) {
 
   const userId = m.userId || m.user?.id;
   const username = m.username || m.user?.username || 'user';
-  const displayName = m.displayName || m.user?.displayName || username;
-  const avatarUrl = m.avatar || m.user?.avatar || '';
+  const displayName =
+    m.displayName || m.user?.displayName || username;
 
+  const avatarUrl = m.avatar || m.user?.avatar || '';
   const mine = userId === me.id;
+
   const row = document.createElement('div');
 
   row.className = 'global-row';
+
   row.style.cssText = `
     display:flex;
     align-items:flex-end;
@@ -1013,7 +1225,8 @@ function addGlobal(m) {
     ${mine ? 'justify-content:flex-end;' : 'justify-content:flex-start;'}
   `;
 
-  const profile = '/profile.html?id=' + encodeURIComponent(userId || '');
+  const profile =
+    '/profile.html?id=' + encodeURIComponent(userId || '');
 
   const avatar = document.createElement('a');
   avatar.href = profile;
@@ -1022,25 +1235,39 @@ function addGlobal(m) {
   if (avatarUrl) {
     const im = document.createElement('img');
     im.src = avatarUrl;
-    im.style.cssText = 'width:38px;height:38px;border-radius:50%;object-fit:cover';
+
+    im.style.cssText =
+      'width:38px;height:38px;border-radius:50%;object-fit:cover';
+
     avatar.appendChild(im);
   } else {
     const fallback = document.createElement('div');
-    fallback.textContent = displayName.charAt(0).toUpperCase();
-    fallback.style.cssText = 'width:38px;height:38px;border-radius:50%;background:#292438;color:#c4b5fd;display:flex;align-items:center;justify-content:center;font-weight:bold';
+
+    fallback.textContent =
+      displayName.charAt(0).toUpperCase();
+
+    fallback.style.cssText =
+      'width:38px;height:38px;border-radius:50%;background:#292438;color:#c4b5fd;display:flex;align-items:center;justify-content:center;font-weight:bold';
+
     avatar.appendChild(fallback);
   }
 
   const content = document.createElement('div');
-  content.style.cssText = 'max-width:min(75%,450px);min-width:0';
+
+  content.style.cssText =
+    'max-width:min(75%,450px);min-width:0';
 
   const name = document.createElement('a');
   name.href = profile;
-  name.textContent = displayName + ' (@' + username + ')';
-  name.style.cssText = 'display:block;font-size:12px;color:#b9a0ff;text-decoration:none;margin:0 4px 5px';
+  name.textContent =
+    displayName + ' (@' + username + ')';
+
+  name.style.cssText =
+    'display:block;font-size:12px;color:#b9a0ff;text-decoration:none;margin:0 4px 5px';
 
   const bubble = document.createElement('div');
   bubble.textContent = m.text || '';
+
   bubble.style.cssText = `
     padding:12px 15px;
     border-radius:18px;
@@ -1051,16 +1278,24 @@ function addGlobal(m) {
   `;
 
   const stamp = document.createElement('small');
-  stamp.textContent = new Date(m.createdAt || Date.now()).toLocaleTimeString('uz-UZ', {
+
+  stamp.textContent = new Date(
+    m.createdAt || Date.now()
+  ).toLocaleTimeString('uz-UZ', {
     hour:'2-digit',
     minute:'2-digit'
   });
-  stamp.style.cssText = 'display:block;opacity:.6;font-size:10px;margin:5px 4px';
+
+  stamp.style.cssText =
+    'display:block;opacity:.6;font-size:10px;margin:5px 4px';
 
   content.append(name, bubble, stamp);
 
-  if (mine) row.append(content, avatar);
-  else row.append(avatar, content);
+  if (mine) {
+    row.append(content, avatar);
+  } else {
+    row.append(avatar, content);
+  }
 
   box.appendChild(row);
   box.scrollTop = box.scrollHeight;
@@ -1069,5 +1304,8 @@ function addGlobal(m) {
 // PROFILE
 
 function myProfileView() {
-  location.href = '/profile.html?id=' + encodeURIComponent(me.id);
+  if (!me?.id) return;
+
+  location.href =
+    '/profile.html?id=' + encodeURIComponent(me.id);
 }
