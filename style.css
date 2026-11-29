@@ -2604,3 +2604,51 @@ img,
 video {
   box-sizing: border-box;
 }
+.feed-card {
+  width: 100%;
+  overflow: hidden;
+}
+
+.feed-media-wrap {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #000;
+}
+
+.feed-media {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 650px;
+  height: auto;
+  object-fit: contain;
+  background: #000;
+}
+
+.feed-media-wrap video {
+  width: 100%;
+  max-height: 650px;
+  object-fit: contain;
+}
+
+.story-box > img,
+.story-box > video {
+  display: block;
+  max-width: 90vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+#postPreview img,
+#postPreview video {
+  width: 100%;
+  max-height: 400px;
+  object-fit: contain;
+}
+
+.feed-media-wrap img {
+  max-height: 650px;
+}
