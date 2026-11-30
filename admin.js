@@ -152,7 +152,9 @@ function renderUsers() {
         <button onclick="toggleBan('${u.id}')" class="${u.banned ? 'green' : 'danger'}">
           ${u.banned ? 'Unban' : 'Ban'}
         </button>
-        <button onclick="toggleVerified('${u.id')" class="gray">
+        <button onclick="toggleVerified('${u.id}')" class="gray">
+  ${u.verified ? 'Verifikatsiyani olib tashlash' : '✓ Verified Badge berish'}
+</button>
           ${u.verified ? 'Verifikatsiyani olib tashlash' : 'Verify'}
         </button>
       </div>
