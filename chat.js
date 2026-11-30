@@ -655,6 +655,7 @@ function scrollBottom() {
 
 /* MESSAGE REACTIONS */
 
+
 function renderReactions(item, message) {
   let container = item.querySelector('.message-reactions');
 
@@ -672,7 +673,6 @@ function renderReactions(item, message) {
   emojis.forEach(emoji => {
     const users = reactions.filter(r => r.emoji === emoji);
 
-    // Reaksiyasi yo‘q emojilarni ko‘rsatmaymiz.
     if (!users.length) return;
 
     const button = document.createElement('button');
@@ -683,10 +683,7 @@ function renderReactions(item, message) {
       button.classList.add('active');
     }
 
-    button.innerHTML =
-      emoji + `<span class="reaction-count">${users.length}</span>`;
-
-    button.title = 'Reaksiyani o‘zgartirish yoki olib tashlash';
+    button.textContent = emoji + ' ' + users.length;
 
     button.onclick = () => {
       if (!socket?.connected) {
@@ -703,10 +700,31 @@ function renderReactions(item, message) {
     container.append(button);
   });
 
-  if (!container.children.length) {
-    container.remove();
-  }
+  // Reaksiya tanlash tugmasi
+  const addButton = document.createElement('button');
+  addButton.type = 'button';
+  addButton.className = 'reaction-add';
+  addButton.textContent = '＋';
+
+  addButton.onclick = () => {
+    const selected = prompt('Reaksiya tanlang: ❤️ 😂 🔥 👍 😮 😢');
+
+    if (!emojis.includes(selected)) return;
+
+    if (!socket?.connected) {
+      toast('Server bilan aloqa yo‘q.');
+      return;
+    }
+
+    socket.emit('message-reaction', {
+      messageId: message.id,
+      emoji: selected
+    });
+  };
+
+  container.append(addButton);
 }
+
 
 /* CHAT */
 
@@ -819,6 +837,32 @@ async function loadChat() {
       }
     }
   });
+  // EDITED MESSAGE
+socket.on('message-edited', update => {
+  const item = document.querySelector(
+    `[data-message-id="${update.messageId}"]`
+  );
+
+  if (!item) return;
+
+  const text = item.querySelector('.message-text');
+  if (text) {
+    text.textContent = update.text;
+  }
+
+  let label = item.querySelector('.edited-label');
+
+  if (!label) {
+    label = document.createElement('small');
+    label.className = 'edited-label';
+
+    if (text) text.after(label);
+  }
+
+  if (label) {
+    label.textContent = '(tahrirlandi)';
+  }
+});
 
   /* ONLINE / LAST SEEN */
 
@@ -917,6 +961,7 @@ async function sendSharedPost(postId) {
 
 /* RENDER MESSAGE */
 
+
 async function render(message) {
   let item = document.querySelector(
     `[data-message-id="${message.id}"]`
@@ -963,9 +1008,31 @@ async function render(message) {
     `;
   } else {
     item.innerHTML = `
-      <span>${esc(message.text)}</span>
+      <span class="message-text">${esc(message.text)}</span>
+      ${message.edited ? '<small class="edited-label">(tahrirlandi)</small>' : ''}
       <small>${time(message.createdAt)}</small>
     `;
+
+    if (message.from === me.id) {
+      const editBtn = document.createElement('button');
+      editBtn.className = 'edit-message-btn';
+      editBtn.textContent = '✏️ Tahrirlash';
+
+      editBtn.onclick = () => {
+        const text = item.querySelector('.message-text')?.textContent || '';
+        const newText = prompt('Xabarni tahrirlang:', text);
+
+        if (newText === null) return;
+        if (!newText.trim()) return;
+
+        socket.emit('edit-message', {
+          messageId: message.id,
+          text: newText.trim()
+        });
+      };
+
+      item.append(editBtn);
+    }
   }
 
   if (message.from === me.id) {
@@ -989,6 +1056,7 @@ async function render(message) {
     scrollBottom();
   }
 }
+
 
 /* VOICE MESSAGE */
 
