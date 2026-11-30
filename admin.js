@@ -1,10 +1,10 @@
+
 const $ = s => document.querySelector(s);
 
 let token = localStorage.getItem('rovagramAdminToken') || '';
 let users = [];
 let posts = [];
 let reports = [];
-let currentSection = 'dashboard';
 
 async function api(url, options = {}) {
   const headers = {
@@ -23,46 +23,54 @@ async function api(url, options = {}) {
   return data;
 }
 
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({
-    '&':'&amp;',
-    '<':'&lt;',
-    '>':'&gt;',
-    '"':'&quot;',
-    "'":'&#39;'
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
   }[c]));
 }
 
-function date(v) {
-  return v ? new Date(v).toLocaleString() : '-';
-}
-
-async function login() {
-  try {
-    const data = await fetch('/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: $('#loginUsername').value.trim(),
-        password: $('#loginPassword').value
-      })
-    }).then(r => r.json());
-
-    if (!data.token) throw new Error(data.error || 'Login xato');
-
-    token = data.token;
-    localStorage.setItem('rovagramAdminToken', token);
-    $('#loginError').textContent = '';
-    showPanel();
-  } catch (e) {
-    $('#loginError').textContent = e.message;
-  }
+function showLogin() {
+  $('#loginBox').classList.remove('hidden');
+  $('#dashboard').classList.add('hidden');
 }
 
 function showPanel() {
-  $('#login').style.display = 'none';
-  $('#panel').style.display = 'block';
+  $('#loginBox').classList.add('hidden');
+  $('#dashboard').classList.remove('hidden');
   loadAll();
+}
+
+async function login() {
+  const msg = $('#msg');
+  msg.textContent = '';
+
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: $('#username').value.trim(),
+        password: $('#password').value
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || !data.token) {
+      throw new Error(data.error || 'Login yoki parol noto‘g‘ri');
+    }
+
+    token = data.token;
+    localStorage.setItem('rovagramAdminToken', token);
+    $('#password').value = '';
+    showPanel();
+  } catch (error) {
+    msg.textContent = error.message;
+  }
 }
 
 async function logout() {
@@ -72,346 +80,247 @@ async function logout() {
 
   localStorage.removeItem('rovagramAdminToken');
   token = '';
-  $('#panel').style.display = 'none';
-  $('#login').style.display = 'block';
+  showLogin();
 }
 
 async function loadAll() {
   try {
-    const [stats, u, p, r] = await Promise.all([
+    const [stats, userData, postData, reportData] = await Promise.all([
       api('/api/admin/stats'),
       api('/api/admin/users'),
       api('/api/admin/posts'),
       api('/api/admin/reports')
     ]);
 
-    users = u;
-    posts = p;
-    reports = r;
+    users = Array.isArray(userData) ? userData : userData.users || [];
+    posts = Array.isArray(postData) ? postData : postData.posts || [];
+    reports = Array.isArray(reportData) ? reportData : reportData.reports || [];
 
-    $('#statUsers').textContent = stats.users;
-    $('#statOnline').textContent = stats.online;
-    $('#statPosts').textContent = stats.posts;
-    $('#statStories').textContent = stats.stories;
-    $('#statReports').textContent = stats.reports;
+    $('#totalUsers').textContent = stats.users ?? users.length;
+    $('#totalPosts').textContent = stats.posts ?? posts.length;
+    $('#onlineUsers').textContent = stats.online ?? 0;
+    $('#totalReports').textContent = stats.reports ?? reports.length;
 
     renderUsers();
     renderPosts();
     renderReports();
+  } catch (error) {
+    alert(error.message);
 
-    await Promise.all([
-      loadAnalytics(),
-      loadAnnouncements(),
-      loadLogs(),
-      loadSettings()
-    ]);
-  } catch (e) {
-    alert(e.message);
-    if (/sessiya/i.test(e.message)) logout();
+    if (/sessiya|token|unauthorized/i.test(error.message)) {
+      await logout();
+    }
   }
 }
-
-// NAVIGATION
-
-document.querySelectorAll('[data-section]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-
-    const id = btn.dataset.section;
-    $('#' + id).classList.add('active');
-    $('#sectionTitle').textContent = btn.textContent;
-    currentSection = id;
-  });
-});
 
 // USERS
 
 function renderUsers() {
-  const q = ($('#userSearch')?.value || '').toLowerCase();
+  const q = ($('#userSearch').value || '').toLowerCase();
+  const filter = $('#statusFilter').value;
 
-  const list = users.filter(u =>
-    u.username.toLowerCase().includes(q) ||
-    (u.displayName || '').toLowerCase().includes(q)
-  );
+  const list = users.filter(user => {
+    const matchesSearch =
+      (user.username || '').toLowerCase().includes(q) ||
+      (user.displayName || '').toLowerCase().includes(q) ||
+      String(user.id).toLowerCase().includes(q);
 
-  $('#usersList').innerHTML = list.map(u => `
+    const matchesFilter =
+      filter === 'all' ||
+      (filter === 'online' && user.online) ||
+      (filter === 'banned' && user.banned);
+
+    return matchesSearch && matchesFilter;
+  });
+
+  $('#users').innerHTML = list.map(user => `
     <div class="item">
-      <strong>${esc(u.displayName)}</strong>
-      <div class="muted">@${esc(u.username)}</div>
+      <h3>
+        ${esc(user.displayName || user.username)}
+        ${user.verified
+          ? '<span style="color:#38bdf8">✓</span>'
+          : ''}
+      </h3>
+
+      <p>@${esc(user.username)}</p>
+
       <div style="margin:10px 0">
-        ${u.online ? '<span class="badge green">ONLINE</span>' : '<span class="badge gray">OFFLINE</span>'}
-        ${u.banned ? '<span class="badge danger">BLOCKED</span>' : ''}
-        ${u.verified ? '<span class="badge">VERIFIED ✓</span>' : ''}
+        ${user.online
+          ? '<span class="admin-badge">ONLINE</span>'
+          : '<span class="admin-badge">OFFLINE</span>'}
+
+        ${user.banned
+          ? '<span style="color:#ff6474;font-weight:800">BLOCKED</span>'
+          : ''}
+
+        ${user.verified
+          ? '<span style="color:#38bdf8;font-weight:800">✓ VERIFIED</span>'
+          : ''}
       </div>
-      <div class="muted">ID: ${esc(u.id)}</div>
-      <div class="muted">Followers: ${u.followers?.length || 0}</div>
-      <div class="row">
-        <button onclick="toggleBan('${u.id}')" class="${u.banned ? 'green' : 'danger'}">
-          ${u.banned ? 'Unban' : 'Ban'}
-        </button>
-        <button onclick="toggleVerified('${u.id}')" class="gray">
-  ${u.verified ? 'Verifikatsiyani olib tashlash' : '✓ Verified Badge berish'}
-</button>
-          ${u.verified ? 'Verifikatsiyani olib tashlash' : 'Verify'}
-        </button>
-      </div>
+
+      <p>ID: ${esc(user.id)}</p>
+      <p>Followers: ${user.followers?.length || 0}</p>
+
+      <button
+        class="${user.banned ? 'green' : 'danger'}"
+        onclick="toggleBan('${esc(user.id)}')">
+        ${user.banned ? 'Unban' : 'Ban'}
+      </button>
+
+      <button
+        onclick="toggleVerified('${esc(user.id)}')"
+        style="border-color:#38bdf8;color:#38bdf8">
+        ${user.verified
+          ? '✓ Galichkani olib tashlash'
+          : '✓ Verified Badge berish'}
+      </button>
     </div>
-  `).join('') || '<p class="muted">Foydalanuvchi topilmadi.</p>';
+  `).join('') || '<div class="empty">Foydalanuvchi topilmadi.</div>';
 }
 
 async function toggleBan(id) {
   if (!confirm('Foydalanuvchi holatini o‘zgartirasizmi?')) return;
 
   try {
-    await api('/api/admin/users/' + id + '/ban', { method: 'POST' });
+    await api('/api/admin/users/' + encodeURIComponent(id) + '/ban', {
+      method: 'POST'
+    });
+
     await loadAll();
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 }
 
 async function toggleVerified(id) {
+  const user = users.find(u => String(u.id) === String(id));
+  if (!user) return;
+
+  const action = user.verified
+    ? 'galichkani olib tashlash'
+    : 'Verified Badge berish';
+
+  if (!confirm(`Ushbu foydalanuvchiga ${action}ni tasdiqlaysizmi?`)) {
+    return;
+  }
+
   try {
-    await api('/api/admin/users/' + id + '/verified', { method: 'POST' });
+    await api('/api/admin/users/' + encodeURIComponent(id) + '/verified', {
+      method: 'POST'
+    });
+
     await loadAll();
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 }
 
 // POSTS
 
 function renderPosts() {
-  const q = ($('#postSearch')?.value || '').toLowerCase();
+  const q = ($('#postSearch').value || '').toLowerCase();
 
-  const list = posts.filter(p =>
-    (p.caption || '').toLowerCase().includes(q) ||
-    (p.user?.username || '').toLowerCase().includes(q)
+  const list = posts.filter(post =>
+    (post.caption || '').toLowerCase().includes(q) ||
+    (post.user?.username || '').toLowerCase().includes(q)
   );
 
-  $('#postsList').innerHTML = list.map(p => `
+  $('#posts').innerHTML = list.map(post => `
     <div class="item">
-      <strong>@${esc(p.user?.username || 'unknown')}</strong>
-      <p>${esc(p.caption || '')}</p>
-      <div class="muted">
-        ${p.type} | Likes: ${p.likes?.length || 0} | Views: ${p.viewsCount || 0}
-      </div>
-      <a href="${esc(p.url)}" target="_blank" style="color:#60a5fa">Media</a>
-      <button class="danger" onclick="deletePost('${p.id}')">Postni o‘chirish</button>
+      <h3>@${esc(post.user?.username || 'unknown')}</h3>
+      <p>${esc(post.caption || '')}</p>
+
+      <p>
+        ${esc(post.type || 'post')} |
+        Likes: ${post.likes?.length || 0} |
+        Views: ${post.viewsCount || 0}
+      </p>
+
+      ${post.url
+        ? `<a href="${esc(post.url)}" target="_blank"
+             rel="noopener noreferrer"
+             style="color:#38bdf8;display:inline-block;margin-top:10px">
+             Media
+           </a>`
+        : ''}
+
+      <br>
+
+      <button class="danger"
+        onclick="deletePost('${esc(post.id)}')">
+        Postni o‘chirish
+      </button>
     </div>
-  `).join('') || '<p class="muted">Post topilmadi.</p>';
+  `).join('') || '<div class="empty">Post topilmadi.</div>';
 }
 
 async function deletePost(id) {
   if (!confirm('Postni o‘chirishga rozimisiz?')) return;
 
   try {
-    await api('/api/admin/posts/' + id, { method: 'DELETE' });
+    await api('/api/admin/posts/' + encodeURIComponent(id), {
+      method: 'DELETE'
+    });
+
     await loadAll();
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 }
 
 // REPORTS
 
 function renderReports() {
-  $('#reportsList').innerHTML = reports.map(r => `
+  $('#reports').innerHTML = reports.map(report => `
     <div class="item">
-      <strong>${esc(r.targetType)}</strong>
-      <p>${esc(r.reason)}</p>
-      <div class="muted">Target ID: ${esc(r.targetId)}</div>
-      <div class="muted">Reporter: ${esc(r.reporterId)}</div>
-      <div class="muted">${date(r.createdAt)}</div>
-      ${r.resolved
-        ? '<span class="badge green">Resolved</span>'
-        : `<button class="green" onclick="resolveReport('${r.id}')">Hal qilish</button>`
-      }
+      <h3>${esc(report.targetType)}</h3>
+      <p>${esc(report.reason)}</p>
+      <p>Target ID: ${esc(report.targetId)}</p>
+      <p>Reporter: ${esc(report.reporterId)}</p>
+      <p>${report.createdAt
+        ? new Date(report.createdAt).toLocaleString()
+        : '-'}</p>
+
+      ${report.resolved
+        ? '<span style="color:#22c55e">Hal qilingan</span>'
+        : `<button onclick="resolveReport('${esc(report.id)}')">
+             Hal qilish
+           </button>`}
     </div>
-  `).join('') || '<p class="muted">Shikoyatlar yo‘q.</p>';
+  `).join('') || '<div class="empty">Shikoyatlar yo‘q.</div>';
 }
 
 async function resolveReport(id) {
   try {
-    await api('/api/admin/reports/' + id + '/resolve', { method: 'POST' });
+    await api('/api/admin/reports/' + encodeURIComponent(id) + '/resolve', {
+      method: 'POST'
+    });
+
     await loadAll();
-  } catch (e) {
-    alert(e.message);
-  }
-}
-
-// ANALYTICS
-
-async function loadAnalytics() {
-  const a = await api('/api/admin/analytics');
-
-  $('#analytics').innerHTML = `
-    <h3>Foydalanuvchilar</h3>
-    <div class="item">
-      Bugun: <b>${a.users.daily}</b><br>
-      7 kun: <b>${a.users.weekly}</b><br>
-      30 kun: <b>${a.users.monthly}</b>
-    </div>
-    <h3>Postlar</h3>
-    <div class="item">
-      Bugun: <b>${a.posts.daily}</b><br>
-      7 kun: <b>${a.posts.weekly}</b><br>
-      30 kun: <b>${a.posts.monthly}</b>
-    </div>
-  `;
-}
-
-// ANNOUNCEMENTS
-
-async function loadAnnouncements() {
-  const items = await api('/api/admin/announcements');
-
-  $('#announcementsList').innerHTML = items.map(a => `
-    <div class="item">
-      <p>${esc(a.text)}</p>
-      <div class="muted">${date(a.createdAt)}</div>
-      <button class="danger" onclick="deleteAnnouncement('${a.id}')">O‘chirish</button>
-    </div>
-  `).join('') || '<p class="muted">E’lonlar yo‘q.</p>';
-}
-
-async function sendAnnouncement() {
-  const text = $('#announcementText').value.trim();
-  if (!text) return alert('E’lon matnini kiriting.');
-
-  try {
-    await api('/api/admin/announcements', {
-      method: 'POST',
-      body: JSON.stringify({ text })
-    });
-
-    $('#announcementText').value = '';
-    await loadAnnouncements();
-    alert('E’lon yuborildi.');
-  } catch (e) {
-    alert(e.message);
-  }
-}
-
-async function deleteAnnouncement(id) {
-  if (!confirm('E’lonni o‘chirasizmi?')) return;
-
-  try {
-    await api('/api/admin/announcements/' + id, { method: 'DELETE' });
-    await loadAnnouncements();
-  } catch (e) {
-    alert(e.message);
-  }
-}
-
-// LOGS
-
-async function loadLogs() {
-  const items = await api('/api/admin/logs');
-
-  $('#logsList').innerHTML = items.map(l => `
-    <div class="item">
-      <strong>${esc(l.action)}</strong>
-      <p>${esc(l.details)}</p>
-      <div class="muted">Target: ${esc(l.targetId)}</div>
-      <div class="muted">${date(l.createdAt)}</div>
-    </div>
-  `).join('') || '<p class="muted">Loglar yo‘q.</p>';
-}
-
-// SETTINGS
-
-async function loadSettings() {
-  const s = await api('/api/admin/settings');
-
-  $('#banner').value = s.banner || '';
-  $('#announcementEnabled').checked = s.announcementEnabled !== false;
-}
-
-async function saveSettings() {
-  try {
-    await api('/api/admin/settings', {
-      method: 'PATCH',
-      body: JSON.stringify({
-        banner: $('#banner').value,
-        announcementEnabled: $('#announcementEnabled').checked
-      })
-    });
-
-    alert('Sozlamalar saqlandi.');
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 }
 
 // SEARCH
 
-let searchTimer;
+$('#userSearch').addEventListener('input', renderUsers);
+$('#statusFilter').addEventListener('change', renderUsers);
+$('#postSearch').addEventListener('input', renderPosts);
 
-async function universalSearch() {
-  const q = $('#universalSearch').value.trim();
+// LOGIN / LOGOUT
 
-  if (!q) {
-    $('#searchResults').innerHTML = 'Qidiruv uchun yuqoridagi maydondan foydalaning.';
-    return;
-  }
-
-  try {
-    const data = await api('/api/admin/search?q=' + encodeURIComponent(q));
-
-    const html = `
-      <h3>Foydalanuvchilar (${data.users.length})</h3>
-      ${data.users.map(u => `
-        <div class="item">
-          <b>@${esc(u.username)}</b>
-          ${u.banned ? '<span class="badge danger">BLOCKED</span>' : ''}
-          ${u.verified ? '<span class="badge">✓</span>' : ''}
-          <div class="muted">${esc(u.id)}</div>
-        </div>
-      `).join('')}
-
-      <h3>Postlar (${data.posts.length})</h3>
-      ${data.posts.map(p => `
-        <div class="item">
-          <b>@${esc(p.user?.username || '')}</b>
-          <p>${esc(p.caption || '')}</p>
-          <div class="muted">${esc(p.id)}</div>
-        </div>
-      `).join('')}
-    `;
-
-    $('#searchResults').innerHTML = html;
-    $('#fullSearchResults').innerHTML = html;
-  } catch (e) {
-    $('#searchResults').textContent = e.message;
-  }
-}
-
-// EVENTS
-
-$('#loginForm').addEventListener('submit', e => {
-  e.preventDefault();
+$('#loginForm').addEventListener('submit', event => {
+  event.preventDefault();
   login();
 });
 
 $('#logoutBtn').addEventListener('click', logout);
 
-$('#userSearch').addEventListener('input', renderUsers);
-$('#postSearch').addEventListener('input', renderPosts);
-
-$('#sendAnnouncement').addEventListener('click', sendAnnouncement);
-$('#saveSettings').addEventListener('click', saveSettings);
-
-$('#universalSearch').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(universalSearch, 350);
-});
-
 // START
 
 if (token) {
   showPanel();
+} else {
+  showLogin();
 }
