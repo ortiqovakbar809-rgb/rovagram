@@ -36,6 +36,17 @@ const esc = s => String(s ?? '').replace(/[&<>'"]/g, c => ({
 
 const img = u => u || '/logo.png';
 
+const verifiedBadge = `
+  <svg class="verified-check" viewBox="0 0 24 24"
+       aria-label="Tasdiqlangan profil">
+    <path fill="currentColor"
+      d="M12 1.8l2.7 1.5 3.1-.1 1.2 2.8 2.5 1.8-.6 3 1 2.9-2.1 2.3-.5 3-3 .7-2.3 2-2.9-1-2.9 1-2.3-2-3-.7-.5-3-2.1-2.3 1-2.9-.6-3 2.5-1.8 1.2-2.8 3.1.1z"/>
+    <path d="M7.5 12.2l3 3 6-6"
+      fill="none" stroke="#fff" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+`;
+
 let me = null;
 let profile = null;
 let users = [];
@@ -70,7 +81,6 @@ async function renderProfile() {
 
   if (!Array.isArray(users)) users = [];
 
-  // O'zimizni ham foydalanuvchilar ro'yxatiga qo'shamiz
   if (!users.some(u => String(u.id) === String(me.id))) {
     users.push(me);
   }
@@ -87,11 +97,14 @@ async function renderProfile() {
         </div>
 
         ${own ? `
-          <button class="profile-settings" id="menuToggle" aria-label="Sozlamalar">
-            <svg viewBox="0 0 24 24">
-              <circle cx="5" cy="12" r="1.5"/>
-              <circle cx="12" cy="12" r="1.5"/>
-              <circle cx="19" cy="12" r="1.5"/>
+          <button class="profile-settings" id="menuToggle"
+                  aria-label="Menyu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round">
+              <path d="M4 6h16"/>
+              <path d="M4 12h16"/>
+              <path d="M4 18h16"/>
             </svg>
           </button>
         ` : '<span></span>'}
@@ -102,7 +115,13 @@ async function renderProfile() {
           <button id="editToggle">✎ Profilni tahrirlash</button>
           <button id="passwordToggle">♙ Parolni o‘zgartirish</button>
           <button id="themeToggle">◐ Mavzuni almashtirish</button>
-          <button class="logout-action" id="logout">Hisobdan chiqish</button>
+          <button id="verifiedToggle">
+            ${verifiedBadge}
+            Verified Badge
+          </button>
+          <button class="logout-action" id="logout">
+            Hisobdan chiqish
+          </button>
         </div>
       ` : ''}
 
@@ -119,18 +138,23 @@ async function renderProfile() {
                alt="Avatar">
 
           <div class="profile-identity-info">
-            <h1>${esc(profile.displayName || profile.username)}</h1>
+            <h1>
+              ${esc(profile.displayName || profile.username)}
+              ${profile.verified ? verifiedBadge : ''}
+            </h1>
             <span>@${esc(profile.username)}</span>
           </div>
         </div>
 
         <div class="profile-buttons">
           ${own ? `
-            <button class="profile-action primary-action" id="editProfileButton">
+            <button class="profile-action primary-action"
+                    id="editProfileButton">
               Profilni tahrirlash
             </button>
 
-            <button class="profile-action secondary-action" id="shareProfile">
+            <button class="profile-action secondary-action"
+                    id="shareProfile">
               Profilni ulashish
             </button>
           ` : `
@@ -167,7 +191,10 @@ async function renderProfile() {
         </div>
 
         <div class="profile-bio">
-          <h3>${esc(profile.displayName || profile.username)}</h3>
+          <h3>
+            ${esc(profile.displayName || profile.username)}
+            ${profile.verified ? verifiedBadge : ''}
+          </h3>
           <p>${esc(profile.bio || 'Hozircha bio qo‘shilmagan.')}</p>
         </div>
 
@@ -226,10 +253,8 @@ async function renderProfile() {
             <h3>＋ Yangi post joylash</h3>
 
             <form id="postForm">
-              <input type="file"
-                     name="media"
-                     accept="image/*,video/*"
-                     required>
+              <input type="file" name="media"
+                     accept="image/*,video/*" required>
 
               <input name="caption"
                      placeholder="Post haqida yozing..."
@@ -259,6 +284,40 @@ async function renderProfile() {
 
     <div class="profile-post-modal" id="postModal" hidden></div>
     <div id="connectionsModal" hidden></div>
+
+    ${own ? `
+      <div class="verified-modal" id="verifiedModal" hidden>
+        <div class="verified-modal-backdrop" id="verifiedBackdrop"></div>
+
+        <section class="verified-modal-box">
+          <button class="verified-close" id="verifiedClose"
+                  aria-label="Yopish">×</button>
+
+          <div class="verified-big-icon">
+            ${verifiedBadge}
+          </div>
+
+          <h2>Verified Badge</h2>
+
+          <p>
+            ROVAGRAM profilingiz uchun tasdiqlangan belgi olishni
+            xohlaysizmi?
+          </p>
+
+          <a class="verified-telegram-button"
+             href="https://t.me/ortiqovakbar"
+             target="_blank"
+             rel="noopener noreferrer">
+            Verified Badge olish
+          </a>
+
+          <small>
+            Arizangizni admin ko‘rib chiqadi.
+            Tasdiqlanganidan keyin galichka profilingizda ko‘rinadi.
+          </small>
+        </section>
+      </div>
+    ` : ''}
   `;
 
   addProfileModalStyles();
@@ -319,12 +378,10 @@ async function openConnections(type) {
   const listElement = $('#connectionsList');
 
   try {
-    // Avval mavjud foydalanuvchilar ro'yxatidan qidiramiz
     const found = ids.map(userId =>
       users.find(u => String(u.id) === String(userId))
     );
 
-    // Topilmagan foydalanuvchilar profilini alohida yuklaymiz
     const missingIds = ids.filter((userId, index) => !found[index]);
 
     const loaded = await Promise.all(
@@ -339,7 +396,6 @@ async function openConnections(type) {
       ...loaded.filter(Boolean)
     ];
 
-    // Takroriy foydalanuvchilarni olib tashlaymiz
     const uniqueUsers = [
       ...new Map(
         allUsers.map(u => [String(u.id), u])
@@ -371,7 +427,10 @@ async function openConnections(type) {
         <img src="${esc(img(u.avatar))}" alt="">
 
         <span>
-          <b>${esc(u.displayName || u.username)}</b>
+          <b>
+            ${esc(u.displayName || u.username)}
+            ${u.verified ? verifiedBadge : ''}
+          </b>
           <small>@${esc(u.username)}</small>
         </span>
 
@@ -386,7 +445,7 @@ async function openConnections(type) {
       };
     });
 
-  } catch (e) {
+  } catch {
     listElement.innerHTML = `
       <div class="connections-empty">
         Ro‘yxatni yuklashda xatolik yuz berdi.
@@ -395,7 +454,7 @@ async function openConnections(type) {
   }
 }
 
-// MODAL DIZAYNI
+// CSS
 
 function addProfileModalStyles() {
   if ($('#connectionModalStyles')) return;
@@ -404,6 +463,134 @@ function addProfileModalStyles() {
   style.id = 'connectionModalStyles';
 
   style.textContent = `
+    .verified-check {
+      display: inline-block;
+      width: 19px;
+      height: 19px;
+      color: #2699ff;
+      vertical-align: -3px;
+      margin-left: 4px;
+      flex-shrink: 0;
+    }
+
+    .profile-identity-info h1,
+    .profile-bio h3,
+    .connection-user b {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+
+    .profile-settings svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .profile-dropdown button {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .profile-dropdown .verified-check {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+    }
+
+    .verified-modal[hidden] {
+      display: none !important;
+    }
+
+    .verified-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .verified-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,.75);
+      backdrop-filter: blur(8px);
+    }
+
+    .verified-modal-box {
+      position: relative;
+      width: min(400px, 100%);
+      padding: 32px 24px;
+      border-radius: 24px;
+      text-align: center;
+      background: #111827;
+      color: white;
+      border: 1px solid rgba(56,189,248,.25);
+      box-shadow: 0 25px 90px #0009;
+    }
+
+    .verified-close {
+      position: absolute;
+      top: 12px;
+      right: 15px;
+      border: 0;
+      background: transparent;
+      color: white;
+      font-size: 28px;
+      cursor: pointer;
+    }
+
+    .verified-big-icon {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+
+    .verified-big-icon .verified-check {
+      width: 55px;
+      height: 55px;
+      margin: 0;
+    }
+
+    .verified-modal-box h2 {
+      font-size: 23px;
+      margin-bottom: 10px;
+    }
+
+    .verified-modal-box p {
+      color: #aeb8ca;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 22px;
+    }
+
+    .verified-telegram-button {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg,#168bff,#38bdf8);
+      color: white;
+      text-decoration: none;
+      border-radius: 13px;
+      font-weight: 800;
+      transition: .2s;
+    }
+
+    .verified-telegram-button:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+    }
+
+    .verified-modal-box small {
+      display: block;
+      color: #929db0;
+      font-size: 11px;
+      line-height: 1.6;
+      margin-top: 17px;
+    }
+
     .profile-stats {
       display: flex;
       align-items: center;
@@ -461,7 +648,6 @@ function addProfileModalStyles() {
       background: var(--panel, #151522);
       color: var(--text, #fff);
       overflow: hidden;
-      box-shadow: 0 25px 90px rgba(0,0,0,.45);
       display: flex;
       flex-direction: column;
     }
@@ -485,7 +671,6 @@ function addProfileModalStyles() {
       color: inherit;
       font-size: 27px;
       cursor: pointer;
-      line-height: 1;
     }
 
     .connections-list {
@@ -506,7 +691,6 @@ function addProfileModalStyles() {
       text-align: left;
       cursor: pointer;
       font: inherit;
-      transition: background .2s;
     }
 
     .connection-user:hover {
@@ -576,7 +760,6 @@ function postTile(p) {
   return `
     <button class="modern-post-tile" data-post="${esc(p.id)}">
       ${media}
-
       <span class="post-tile-overlay">
         ♥ ${(p.likes || []).length}
         　▢ ${(p.comments || []).length}
@@ -603,10 +786,24 @@ function bindProfileEvents(own) {
 
   } else {
     const menu = $('#profileMenu');
+    const menuToggle = $('#menuToggle');
 
-    $('#menuToggle').onclick = () => {
+    menuToggle.onclick = () => {
       menu.hidden = !menu.hidden;
+      menuToggle.setAttribute('aria-expanded', String(!menu.hidden));
     };
+
+    $('#verifiedToggle').onclick = () => {
+      menu.hidden = true;
+      $('#verifiedModal').hidden = false;
+    };
+
+    const closeVerified = () => {
+      $('#verifiedModal').hidden = true;
+    };
+
+    $('#verifiedClose').onclick = closeVerified;
+    $('#verifiedBackdrop').onclick = closeVerified;
 
     $('#editToggle').onclick = () => {
       $('#editPanel').hidden = !$('#editPanel').hidden;
@@ -800,7 +997,10 @@ async function openPost(postId) {
 
           <div class="post-modal-author">
             <img src="${esc(img(p.user?.avatar))}" alt="">
-            <b>@${esc(p.user?.username || 'user')}</b>
+            <b>
+              @${esc(p.user?.username || 'user')}
+              ${p.user?.verified ? verifiedBadge : ''}
+            </b>
           </div>
 
           <p>${esc(p.caption || '')}</p>
