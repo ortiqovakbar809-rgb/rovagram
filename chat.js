@@ -657,6 +657,7 @@ function scrollBottom() {
 
 
 
+
 function renderReactions(item, message) {
   let container = item.querySelector('.message-reactions');
 
@@ -685,58 +686,133 @@ function renderReactions(item, message) {
 
     button.textContent = emoji + ' ' + users.length;
 
-    button.onclick = () => {
-      if (!socket?.connected) return toast('Server bilan aloqa yo‘q.');
+    container.append(button);
+  });
 
+  if (!container.children.length) {
+    container.remove();
+  }
+}
+
+let messageMenuTimer = null;
+let activeMessageMenu = null;
+
+function closeMessageMenu() {
+  document.querySelector('.message-action-menu')?.remove();
+  activeMessageMenu = null;
+}
+
+function showMessageMenu(item, message) {
+  closeMessageMenu();
+
+  const menu = document.createElement('div');
+  menu.className = 'message-action-menu';
+
+  const emojis = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
+
+  const reactionRow = document.createElement('div');
+  reactionRow.className = 'action-reactions';
+
+  emojis.forEach(emoji => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = emoji;
+
+    btn.onclick = () => {
       socket.emit('message-reaction', {
         messageId: message.id,
         emoji
       });
+      closeMessageMenu();
     };
 
-    container.append(button);
+    reactionRow.append(btn);
   });
 
-  const addButton = document.createElement('button');
-  addButton.type = 'button';
-  addButton.className = 'reaction-add';
-  addButton.textContent = '+';
+  menu.append(reactionRow);
 
-  addButton.onclick = () => {
-    let picker = item.querySelector('.reaction-picker');
+  if (
+    message.from === me.id &&
+    !message.postId &&
+    !message.audioUrl
+  ) {
+    const editButton = document.createElement('button');
+    editButton.className = 'action-edit';
+    editButton.textContent = '✏️  Tahrirlash';
 
-    if (picker) {
-      picker.remove();
-      return;
-    }
+    editButton.onclick = () => {
+      closeMessageMenu();
 
-    picker = document.createElement('div');
-    picker.className = 'reaction-picker';
+      const newText = prompt(
+        'Xabarni tahrirlang:',
+        message.text || ''
+      );
 
-    emojis.forEach(emoji => {
-      const choice = document.createElement('button');
-      choice.type = 'button';
-      choice.textContent = emoji;
+      if (newText === null || !newText.trim()) return;
 
-      choice.onclick = () => {
-        if (!socket?.connected) return toast('Server bilan aloqa yo‘q.');
+      socket.emit('edit-message', {
+        messageId: message.id,
+        text: newText.trim()
+      });
+    };
 
-        socket.emit('message-reaction', {
-          messageId: message.id,
-          emoji
-        });
+    menu.append(editButton);
+  }
 
-        picker.remove();
-      };
+  document.body.append(menu);
 
-      picker.append(choice);
-    });
+  const rect = item.getBoundingClientRect();
 
-    container.append(picker);
-  };
+  menu.style.left = Math.max(
+    12,
+    Math.min(rect.left, window.innerWidth - menu.offsetWidth - 12)
+  ) + 'px';
 
-  container.append(addButton);
+  let top = rect.bottom + 8;
+
+  if (top + menu.offsetHeight > window.innerHeight - 12) {
+    top = rect.top - menu.offsetHeight - 8;
+  }
+
+  menu.style.top = Math.max(12, top) + 'px';
+
+  activeMessageMenu = menu;
 }
+
+function enableMessageHold(item, message) {
+  if (item.dataset.holdEnabled) return;
+  item.dataset.holdEnabled = 'true';
+
+  let timer;
+
+  item.addEventListener('pointerdown', e => {
+    if (e.target.closest('button, a, audio, video')) return;
+
+    clearTimeout(timer);
+
+    timer = setTimeout(() => {
+      showMessageMenu(item, message);
+    }, 500);
+  });
+
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(event => {
+    item.addEventListener(event, () => clearTimeout(timer));
+  });
+
+  item.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    showMessageMenu(item, message);
+  });
+}
+
+document.addEventListener('pointerdown', e => {
+  if (
+    !e.target.closest('.message-action-menu') &&
+    !e.target.closest('.bubble')
+  ) {
+    closeMessageMenu();
+  }
+});
 
 
 
@@ -1026,28 +1102,7 @@ async function render(message) {
       ${message.edited ? '<small class="edited-label">(tahrirlandi)</small>' : ''}
       <small>${time(message.createdAt)}</small>
     `;
-
-    if (message.from === me.id) {
-      const editBtn = document.createElement('button');
-      editBtn.className = 'edit-message-btn';
-      editBtn.textContent = '✏️ Tahrirlash';
-
-      editBtn.onclick = () => {
-        const text = item.querySelector('.message-text')?.textContent || '';
-        const newText = prompt('Xabarni tahrirlang:', text);
-
-        if (newText === null) return;
-        if (!newText.trim()) return;
-
-        socket.emit('edit-message', {
-          messageId: message.id,
-          text: newText.trim()
-        });
-      };
-
-      item.append(editBtn);
-    }
-  }
+    
 
   if (message.from === me.id) {
     let status = item.querySelector('.message-status');
@@ -1063,7 +1118,8 @@ async function render(message) {
       : 'Yuborildi ✓';
   }
 
-  renderReactions(item, message);
+ renderReactions(item, message);
+enableMessageHold(item, message);
 
   if (isNew) {
     $('#messages').append(item);
