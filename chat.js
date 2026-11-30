@@ -1,3 +1,4 @@
+
 const $ = s => document.querySelector(s);
 
 const params = new URLSearchParams(location.search);
@@ -61,6 +62,47 @@ const time = date => new Date(date).toLocaleTimeString('uz-UZ', {
   minute: '2-digit'
 });
 
+/* LAST SEEN */
+
+function lastSeenText(timestamp) {
+  if (!timestamp) return 'Offline';
+
+  const diff = Math.max(0, Date.now() - Number(timestamp));
+  const minutes = Math.floor(diff / 60000);
+
+  if (minutes < 1) return 'Oxirgi faollik: hozirgina';
+
+  if (minutes < 60) {
+    return `Oxirgi faollik: ${minutes} daqiqa oldin`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    return `Oxirgi faollik: ${hours} soat oldin`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 7) {
+    return `Oxirgi faollik: ${days} kun oldin`;
+  }
+
+  return 'Oxirgi faollik: ' +
+    new Date(Number(timestamp)).toLocaleDateString('uz-UZ');
+}
+
+function updateChatStatus(online, lastSeen) {
+  const status = $('#chatOnline');
+  if (!status) return;
+
+  status.textContent = online
+    ? '● Online'
+    : '○ ' + lastSeenText(lastSeen);
+
+  status.style.color = online ? '#35d68a' : '#999';
+}
+
 /* STYLES */
 
 function addChatStyles() {
@@ -78,7 +120,11 @@ function addChatStyles() {
     }
 
     .chat-status {
-      color:#35d68a;
+      display:block;
+      max-width:220px;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
       font-size:11px;
       margin-top:4px;
     }
@@ -136,6 +182,39 @@ function addChatStyles() {
       opacity:.7;
       text-align:right;
       margin-top:5px;
+    }
+
+    .message-reactions {
+      display:flex;
+      flex-wrap:wrap;
+      gap:5px;
+      margin-top:9px;
+    }
+
+    .reaction-button {
+      border:1px solid #ffffff20;
+      background:#252139;
+      color:white;
+      border-radius:20px;
+      padding:4px 8px;
+      cursor:pointer;
+      font-size:14px;
+      transition:.2s;
+    }
+
+    .reaction-button:hover {
+      transform:scale(1.12);
+      border-color:#9872ff;
+    }
+
+    .reaction-button.active {
+      background:#49336e;
+      border-color:#a78bfa;
+    }
+
+    .reaction-count {
+      font-size:11px;
+      margin-left:3px;
     }
 
     .recording-active {
@@ -392,59 +471,21 @@ function createWallpaperUI() {
       <p>Chat uchun fon tanlang</p>
 
       <div class="wallpaper-colors">
-
-        <button class="wallpaper-color"
-          data-color="#11111c"
-          style="background:#11111c"></button>
-
-        <button class="wallpaper-color"
-          data-color="#182b46"
-          style="background:#182b46"></button>
-
-        <button class="wallpaper-color"
-          data-color="#263b2e"
-          style="background:#263b2e"></button>
-
-        <button class="wallpaper-color"
-          data-color="#44233b"
-          style="background:#44233b"></button>
-
-        <button class="wallpaper-color"
-          data-color="#302044"
-          style="background:#302044"></button>
-
-        <button class="wallpaper-color"
-          data-color="#493325"
-          style="background:#493325"></button>
-
-        <button class="wallpaper-color"
-          data-color="#202b35"
-          style="background:#202b35"></button>
-
-        <button class="wallpaper-color"
-          data-color="#000000"
-          style="background:#000000"></button>
-
+        <button class="wallpaper-color" data-color="#11111c" style="background:#11111c"></button>
+        <button class="wallpaper-color" data-color="#182b46" style="background:#182b46"></button>
+        <button class="wallpaper-color" data-color="#263b2e" style="background:#263b2e"></button>
+        <button class="wallpaper-color" data-color="#44233b" style="background:#44233b"></button>
+        <button class="wallpaper-color" data-color="#302044" style="background:#302044"></button>
+        <button class="wallpaper-color" data-color="#493325" style="background:#493325"></button>
+        <button class="wallpaper-color" data-color="#202b35" style="background:#202b35"></button>
+        <button class="wallpaper-color" data-color="#000000" style="background:#000000"></button>
       </div>
 
       <div class="wallpaper-actions">
-
-        <label for="wallpaperUpload">
-          🖼 Galereyadan rasm tanlash
-        </label>
-
-        <input type="file"
-          id="wallpaperUpload"
-          accept="image/*">
-
-        <button id="wallpaperReset">
-          ↩ Asl holatiga qaytarish
-        </button>
-
-        <button id="wallpaperClose">
-          ✕ Yopish
-        </button>
-
+        <label for="wallpaperUpload">🖼 Galereyadan rasm tanlash</label>
+        <input type="file" id="wallpaperUpload" accept="image/*">
+        <button id="wallpaperReset">↩ Asl holatiga qaytarish</button>
+        <button id="wallpaperClose">✕ Yopish</button>
       </div>
     </div>
   `;
@@ -497,9 +538,7 @@ function createWallpaperUI() {
 
   $('#wallpaperReset').onclick = () => {
     localStorage.removeItem(wallpaperKey());
-
     applyWallpaper(null);
-
     panel.style.display = 'none';
     toast('Chat foni tiklandi.');
   };
@@ -509,9 +548,7 @@ function createWallpaperUI() {
   };
 
   panel.onclick = e => {
-    if (e.target === panel) {
-      panel.style.display = 'none';
-    }
+    if (e.target === panel) panel.style.display = 'none';
   };
 }
 
@@ -534,14 +571,12 @@ function createCallUI() {
 
   overlay.innerHTML = `
     <div class="rov-call-window">
-
       <div class="rov-call-top">
         <h2 id="rovCallTitle">ROVAGRAM Call</h2>
         <div id="rovCallStatus">Qo'ng'iroq...</div>
       </div>
 
       <div class="rov-call-videos">
-
         <div id="rovCallAvatar">
           <div>
             <img src="/logo.png" alt="">
@@ -551,23 +586,15 @@ function createCallUI() {
 
         <video id="rovRemoteVideo" autoplay playsinline></video>
         <video id="rovLocalVideo" autoplay muted playsinline></video>
-
       </div>
 
       <div class="rov-call-controls">
-
         <button id="rovMute" title="Mikrofon">🎙</button>
-
         <button id="rovCamera" title="Kamera">📷</button>
-
         <button id="rovAcceptCall" title="Qabul qilish">✓</button>
-
         <button id="rovRejectCall" title="Rad etish">✕</button>
-
         <button id="rovEndCall" title="Tugatish">📞</button>
-
       </div>
-
     </div>
   `;
 
@@ -626,6 +653,61 @@ function scrollBottom() {
   if (messages) messages.scrollTop = messages.scrollHeight;
 }
 
+/* MESSAGE REACTIONS */
+
+function renderReactions(item, message) {
+  let container = item.querySelector('.message-reactions');
+
+  if (!container) {
+    container = document.createElement('div');
+    container.className = 'message-reactions';
+    item.append(container);
+  }
+
+  container.innerHTML = '';
+
+  const reactions = message.reactions || [];
+  const emojis = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
+
+  emojis.forEach(emoji => {
+    const users = reactions.filter(r => r.emoji === emoji);
+
+    // Reaksiyasi yo‘q emojilarni ko‘rsatmaymiz.
+    if (!users.length) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'reaction-button';
+
+    if (users.some(r => r.userId === me.id)) {
+      button.classList.add('active');
+    }
+
+    button.innerHTML =
+      emoji + `<span class="reaction-count">${users.length}</span>`;
+
+    button.title = 'Reaksiyani o‘zgartirish yoki olib tashlash';
+
+    button.onclick = () => {
+      if (!socket?.connected) {
+        toast('Server bilan aloqa yo‘q.');
+        return;
+      }
+
+      socket.emit('message-reaction', {
+        messageId: message.id,
+        emoji
+      });
+    };
+
+    container.append(button);
+  });
+
+  if (!container.children.length) {
+    container.remove();
+  }
+}
+
 /* CHAT */
 
 async function loadChat() {
@@ -649,7 +731,7 @@ async function loadChat() {
         <b>${esc(profile.displayName || profile.username)}</b>
         <small>@${esc(profile.username)}</small>
         <small class="chat-status" id="chatOnline">
-          ${profile.online ? '● Online' : 'Offline'}
+          ${profile.online ? '● Online' : esc(lastSeenText(profile.lastSeen))}
         </small>
       </span>
     </a>
@@ -700,25 +782,26 @@ async function loadChat() {
         return;
       }
 
-     if (noteReply && !noteReplySent) {
-  const reply = noteReply.trim();
+      if (noteReply && !noteReplySent) {
+        const reply = noteReply.trim();
 
-  if (reply) {
-    socket.emit('private-message', {
-      to: id,
-      text: reply
-    });
+        if (reply) {
+          socket.emit('private-message', {
+            to: id,
+            text: reply
+          });
 
-    noteReplySent = true;
-    history.replaceState(
-      {},
-      '',
-      '/chat.html?with=' + encodeURIComponent(id)
-    );
-  }
-} else if (shareId) {
-  await sendSharedPost(shareId);
-}
+          noteReplySent = true;
+
+          history.replaceState(
+            {},
+            '',
+            '/chat.html?with=' + encodeURIComponent(id)
+          );
+        }
+      } else if (shareId) {
+        await sendSharedPost(shareId);
+      }
     });
   });
 
@@ -737,11 +820,27 @@ async function loadChat() {
     }
   });
 
+  /* ONLINE / LAST SEEN */
+
   socket.on('presence', data => {
     if (data.id !== id) return;
 
-    const status = $('#chatOnline');
-    if (status) status.textContent = data.online ? '● Online' : 'Offline';
+    updateChatStatus(data.online, data.lastSeen);
+  });
+
+  /* REACTION UPDATES */
+
+  socket.on('message-reaction-updated', data => {
+    const item = document.querySelector(
+      `[data-message-id="${data.messageId}"]`
+    );
+
+    if (!item) return;
+
+    renderReactions(item, {
+      id: data.messageId,
+      reactions: data.reactions || []
+    });
   });
 
   socket.on('typing', data => {
@@ -764,6 +863,11 @@ async function loadChat() {
     const text = input.value.trim();
 
     if (!text) return;
+
+    if (!socket?.connected) {
+      toast('Server bilan aloqa yo‘q.');
+      return;
+    }
 
     socket.emit('private-message', {
       to: id,
@@ -800,30 +904,46 @@ async function sendSharedPost(postId) {
       postId: post.id
     });
 
-    history.replaceState({}, '', '/chat.html?with=' + encodeURIComponent(id));
+    history.replaceState(
+      {},
+      '',
+      '/chat.html?with=' + encodeURIComponent(id)
+    );
   } catch (e) {
     console.error(e);
     toast(e.message);
   }
 }
 
-async function render(message) {
-  if (document.querySelector(`[data-message-id="${message.id}"]`)) return;
+/* RENDER MESSAGE */
 
-  const item = document.createElement('div');
-  item.className = 'bubble' + (message.from === me.id ? ' mine' : '');
-  item.dataset.messageId = message.id;
+async function render(message) {
+  let item = document.querySelector(
+    `[data-message-id="${message.id}"]`
+  );
+
+  const isNew = !item;
+
+  if (!item) {
+    item = document.createElement('div');
+    item.className =
+      'bubble' + (message.from === me.id ? ' mine' : '');
+    item.dataset.messageId = message.id;
+  }
 
   if (message.postId) {
     try {
-      const post = await api('/api/posts/' + encodeURIComponent(message.postId));
+      const post = await api(
+        '/api/posts/' + encodeURIComponent(message.postId)
+      );
 
       const media = post.type === 'video'
         ? `<video src="${esc(post.url)}" controls playsinline></video>`
         : `<img src="${esc(post.url)}">`;
 
       item.innerHTML = `
-        <a class="shared-post" href="/profile.html?id=${encodeURIComponent(post.userId)}">
+        <a class="shared-post"
+           href="/profile.html?id=${encodeURIComponent(post.userId)}">
           <div class="shared-media">${media}</div>
           <b>@${esc(post.user?.username || 'user')}</b>
           <p>${esc(post.caption || 'Post')}</p>
@@ -843,20 +963,31 @@ async function render(message) {
     `;
   } else {
     item.innerHTML = `
-      ${esc(message.text)}
+      <span>${esc(message.text)}</span>
       <small>${time(message.createdAt)}</small>
     `;
   }
 
   if (message.from === me.id) {
-    const status = document.createElement('div');
-    status.className = 'message-status';
-    status.textContent = message.read ? 'Ko‘rildi ✓✓' : 'Yuborildi ✓';
-    item.append(status);
+    let status = item.querySelector('.message-status');
+
+    if (!status) {
+      status = document.createElement('div');
+      status.className = 'message-status';
+      item.append(status);
+    }
+
+    status.textContent = message.read
+      ? 'Ko‘rildi ✓✓'
+      : 'Yuborildi ✓';
   }
 
-  $('#messages').append(item);
-  scrollBottom();
+  renderReactions(item, message);
+
+  if (isNew) {
+    $('#messages').append(item);
+    scrollBottom();
+  }
 }
 
 /* VOICE MESSAGE */
@@ -1180,7 +1311,7 @@ function createPeer() {
     if (!peer) return;
 
     if (peer.connectionState === 'connected') {
-      callStatus('Ulanildi');
+      callStatus('Ulandi');
     }
 
     if (peer.connectionState === 'failed') {
@@ -1399,6 +1530,8 @@ window.addEventListener('beforeunload', () => {
 /* START */
 
 loadChat().catch(e => {
+  console.error(e);
+
   const head = $('#chatHead');
   if (head) head.textContent = e.message || 'Chatni ochib bo‘lmadi.';
 });
