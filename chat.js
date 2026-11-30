@@ -1102,7 +1102,7 @@ async function render(message) {
       ${message.edited ? '<small class="edited-label">(tahrirlandi)</small>' : ''}
       <small>${time(message.createdAt)}</small>
     `;
-    
+      }
 
   if (message.from === me.id) {
     let status = item.querySelector('.message-status');
