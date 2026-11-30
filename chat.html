@@ -2,87 +2,50 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ROVAGRAM — Chat</title>
-  <link rel="stylesheet" href="style.css">
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #080b12;
-      color: #f3f6ff;
-      font-family: Arial, sans-serif;
-    }
-    .chat-page {
-      max-width: 850px;
-      height: 100dvh;
-      margin: auto;
-      display: flex;
-      flex-direction: column;
-      background: #0c1220;
-    }
-    .chat-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 15px;
-      border-bottom: 1px solid #26344b;
-    }
-    .chat-header a {
-      color: #38bdf8;
-      text-decoration: none;
-    }
-    #chatHead { font-weight: bold; }
-    #messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 18px;
-    }
-    .chat-form {
-      display: flex;
-      gap: 10px;
-      padding: 12px;
-      border-top: 1px solid #26344b;
-    }
-    .chat-form input {
-      flex: 1;
-      min-width: 0;
-      padding: 13px;
-      border-radius: 12px;
-      border: 1px solid #26344b;
-      background: #101827;
-      color: white;
-      outline: none;
-    }
-    .chat-form button {
-      padding: 0 20px;
-      border: 0;
-      border-radius: 12px;
-      background: #2563eb;
-      color: white;
-      cursor: pointer;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROVAGRAM — Chat</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b12;color:#f3f6ff;font-family:Arial,sans-serif}
+.chat-shell{max-width:850px;height:100dvh;margin:auto;display:flex;flex-direction:column;background:#0c1220}
+.chat-head{padding:15px;border-bottom:1px solid #26344b}
+#chatHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chat-profile-link{display:flex;align-items:center;gap:12px;color:white;text-decoration:none}
+.chat-profile-link img{width:45px;height:45px;border-radius:50%;object-fit:cover}
+.chat-profile-link span{display:flex;flex-direction:column;gap:4px}
+.chat-profile-link small{color:#94a3b8}
+.chat-tools{display:flex;gap:7px}
+.chat-tools button{padding:10px;border:1px solid #26344b;border-radius:10px;background:#18243a;color:white;cursor:pointer}
+#messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+.bubble{max-width:78%;width:fit-content;padding:11px 14px;background:#172338;border-radius:15px;overflow-wrap:anywhere}
+.bubble.mine{align-self:flex-end;background:#1d4ed8}
+.bubble small{display:block;margin-top:6px;font-size:10px;opacity:.7;text-align:right}
+#composer{display:flex;gap:9px;padding:12px;border-top:1px solid #26344b}
+#messageInput{flex:1;min-width:0;padding:13px;border-radius:12px;border:1px solid #26344b;background:#101827;color:white;outline:none}
+#composer button{padding:12px 17px;border:0;border-radius:12px;background:#2563eb;color:white;cursor:pointer}
+.typing-indicator{padding:5px 15px;color:#a78bfa}
+@media(max-width:600px){.chat-shell{height:100dvh}.bubble{max-width:88%}}
+</style>
 </head>
 <body>
 
-<div class="chat-page">
-  <header class="chat-header">
-    <a href="javascript:history.back()">← Orqaga</a>
-    <div id="chatHead">Chat yuklanmoqda...</div>
-  </header>
+<div class="chat-shell">
 
-  <main id="messages">
-    <p style="color:#94a3b8;text-align:center">
-      Xabarlar yuklanmoqda...
-    </p>
-  </main>
+<header class="chat-head">
+  <div id="chatHead">Chat yuklanmoqda...</div>
+</header>
 
-  <form id="messageForm" class="chat-form">
-    <input id="messageInput" placeholder="Xabar yozing..." autocomplete="off">
-    <button type="submit">Yuborish</button>
-  </form>
+<main id="messages">
+  <div class="chat-empty">Xabarlar yuklanmoqda...</div>
+</main>
+
+<form id="composer">
+  <input id="messageInput" type="text" placeholder="Xabar yozing..." autocomplete="off">
+  <button type="submit">Yuborish</button>
+</form>
+
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
