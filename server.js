@@ -1240,6 +1240,45 @@ socket.on('message-reaction', payload => {
     .emit('message-reaction-updated', update);
 });
 
+  // EDIT PRIVATE MESSAGE
+socket.on('edit-message', payload => {
+  if (!socket.userId) return;
+
+  const messageId = String(payload?.messageId || '');
+  const newText = String(payload?.text || '').trim().slice(0, 3000);
+
+  if (!messageId || !newText) return;
+
+  const message = db.messages.find(m => m.id === messageId);
+
+  if (!message) return;
+
+  // Faqat xabar egasi tahrirlay oladi
+  if (message.from !== socket.userId) return;
+
+  // Faqat oddiy matnli xabarlar tahrirlanadi
+  if (message.postId || message.audioUrl) return;
+
+  message.text = newText;
+  message.edited = true;
+  message.editedAt = Date.now();
+
+  save();
+
+  const update = {
+    messageId: message.id,
+    text: message.text,
+    edited: true,
+    editedAt: message.editedAt
+  };
+
+  io.to('user:' + message.from)
+    .emit('message-edited', update);
+
+  io.to('user:' + message.to)
+    .emit('message-edited', update);
+});
+
   // GLOBAL MESSAGE
   socket.on('global-message', payload => {
     if (!socket.userId) return;
