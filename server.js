@@ -679,7 +679,8 @@ app.delete('/api/notes/:id', auth, (req, res) => {
   res.json({ ok: true });
 });
 
-// STORIES
+
+// STORIES — ODDIY VA VIP STORY
 
 app.get('/api/stories', auth, (req, res) => {
   const cutoff = Date.now() - 86400000;
@@ -705,7 +706,12 @@ app.get('/api/stories', auth, (req, res) => {
         ? s.type
         : 'image';
 
-    return { ...s, type, user: pub(user) };
+    return {
+      ...s,
+      type,
+      vip: !!s.vip,
+      user: pub(user)
+    };
   }).filter(Boolean).sort((a, b) => a.createdAt - b.createdAt);
 
   save();
@@ -714,18 +720,32 @@ app.get('/api/stories', auth, (req, res) => {
 
 app.post('/api/stories', auth, (req, res) => {
   const url = String(req.body.url || '').trim();
+
   const type = ['image', 'video', 'audio'].includes(req.body.type)
     ? req.body.type
     : 'image';
 
+  const vip = req.body.vip === true;
+
+  // VIP Story uchun tasdiqlangan profil shart
+  if (vip && !req.user.verified) {
+    return res.status(403).json({
+      error: 'VIP Story joylash uchun Verified Badge kerak.'
+    });
+  }
+
   if (!url.startsWith('/uploads/')) {
-    return res.status(400).json({ error: 'Story fayli noto‘g‘ri.' });
+    return res.status(400).json({
+      error: 'Story fayli noto‘g‘ri.'
+    });
   }
 
   const filename = path.basename(url);
 
   if (!fs.existsSync(path.join(UP, filename))) {
-    return res.status(404).json({ error: 'Story fayli topilmadi.' });
+    return res.status(404).json({
+      error: 'Story fayli topilmadi.'
+    });
   }
 
   const story = {
@@ -733,14 +753,19 @@ app.post('/api/stories', auth, (req, res) => {
     userId: req.user.id,
     url: '/uploads/' + filename,
     type,
+    vip,
     createdAt: Date.now()
   };
 
   db.stories.push(story);
   save();
 
-  res.json({ ...story, user: pub(req.user) });
+  res.json({
+    ...story,
+    user: pub(req.user)
+  });
 });
+
 
 // CHANGE PASSWORD
 
