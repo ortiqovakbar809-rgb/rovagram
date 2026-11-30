@@ -956,29 +956,42 @@ function createPost() {
   };
 }
 
-// REELS
+
+// REELS — INSTAGRAM STYLE
+
+let reelsObserver = null;
 
 async function reels() {
   title('Reels');
 
+  if (reelsObserver) {
+    reelsObserver.disconnect();
+    reelsObserver = null;
+  }
+
   $('#view').innerHTML = `
-    <div class="reels-toolbar">
-      <div>
-        <h3>Reels</h3>
-        <p>Qisqa videolar lentasi</p>
+    <div class="reels-page">
+
+      <div class="reels-topbar">
+        <div>
+          <h2>Reels</h2>
+          <p>Qisqa videolar olamiga xush kelibsiz</p>
+        </div>
+
+        <button class="reels-refresh" id="reelsRefresh">
+          ↻ Yangilash
+        </button>
       </div>
 
-      <button class="small-btn" id="reelsRefresh">
-        Yangilash
-      </button>
-    </div>
+      <div class="reels-feed" id="reelsFeed">
+        <div class="empty">Videolar yuklanmoqda...</div>
+      </div>
 
-    <div class="reels-feed" id="reelsFeed">
-      <div class="empty">Videolar yuklanmoqda...</div>
     </div>
   `;
 
   $('#reelsRefresh').onclick = loadReels;
+
   await loadReels();
 }
 
@@ -986,80 +999,270 @@ async function loadReels() {
   const box = $('#reelsFeed');
   if (!box) return;
 
+  if (reelsObserver) {
+    reelsObserver.disconnect();
+    reelsObserver = null;
+  }
+
+  box.innerHTML = `
+    <div class="empty">Videolar yuklanmoqda...</div>
+  `;
+
   try {
     const list = await api('/api/reels');
 
-    box.innerHTML = list.map(p => `
-      <article class="reel-card">
+    if (!Array.isArray(list)) {
+      throw Error('Reels ma’lumotlari noto‘g‘ri');
+    }
 
-        <video
-          src="${esc(p.url)}"
-          controls
-          playsinline
-          preload="metadata">
-        </video>
+    if (!$('#reelsFeed')) return;
 
-        <div class="reel-overlay">
+    box.innerHTML = list.map((p, index) => {
+      const username = esc(p.user?.username || 'user');
+      const avatar = esc(img(p.user?.avatar));
+      const userId = esc(p.user?.id || '');
+      const videoUrl = esc(p.url || '');
+      const caption = esc(p.caption || '');
+      const id = esc(p.id);
 
-          <button class="reel-author"
-            data-reel-user="${esc(p.user?.id || '')}">
-            @${esc(p.user?.username || 'user')}
-          </button>
+      const liked = Array.isArray(p.likes) &&
+        p.likes.some(x =>
+          String(x) === String(me.id) ||
+          String(x?.userId) === String(me.id)
+        );
 
-          <p>${esc(p.caption || '')}</p>
+      return `
+        <article class="reel-card" data-reel-card>
+
+          <video
+            class="reel-video"
+            src="${videoUrl}"
+            playsinline
+            webkit-playsinline
+            loop
+            muted
+            preload="${index === 0 ? 'auto' : 'metadata'}"
+            data-reel-video>
+          </video>
+
+          <div class="reel-tap-layer" data-reel-toggle></div>
+
+          <div class="reel-top-gradient"></div>
+          <div class="reel-bottom-gradient"></div>
+
+          <div class="reel-center-play" data-reel-play>
+            ▶
+          </div>
+
+          <div class="reel-header">
+            <span>ROVAGRAM</span>
+            <button class="reel-sound" data-reel-sound>
+              <span>🔇</span>
+            </button>
+          </div>
+
+          <div class="reel-info">
+
+            <button class="reel-author"
+              data-reel-user="${userId}">
+
+              <img src="${avatar}" alt="${username}">
+
+              <span>@${username}</span>
+            </button>
+
+            ${caption ? `
+              <p class="reel-caption">${caption}</p>
+            ` : ''}
+
+          </div>
 
           <div class="reel-actions">
 
-            <button data-reel-like="${esc(p.id)}">
-              ♥ ${(p.likes || []).length}
+            <button class="reel-action ${liked ? 'liked' : ''}"
+              data-reel-like="${id}">
+
+              <span class="reel-action-icon">♥</span>
+              <small>${(p.likes || []).length}</small>
             </button>
 
-            <button data-reel-comment="${esc(p.id)}">
-              Izoh ${(p.comments || []).length}
+            <button class="reel-action"
+              data-reel-comment="${id}">
+
+              <span class="reel-action-icon">●</span>
+              <small>${(p.comments || []).length}</small>
             </button>
 
-            <button data-reel-share="${esc(p.id)}">
-              Ulashish
+            <button class="reel-action"
+              data-reel-share="${id}">
+
+              <span class="reel-action-icon">↗</span>
+              <small>Ulashish</small>
             </button>
 
           </div>
-        </div>
-      </article>
-    `).join('') ||
-      '<div class="empty panel">Hozircha Reels videolari yo‘q. Video post joylang!</div>';
 
-    box.querySelectorAll('[data-reel-user]').forEach(b => {
-      b.onclick = () => {
-        location.href = '/profile.html?id=' +
-          encodeURIComponent(b.dataset.reelUser);
-      };
-    });
+          <div class="reel-progress">
+            <span></span>
+          </div>
 
-    box.querySelectorAll('[data-reel-like]').forEach(b => {
-      b.onclick = async () => {
-        try {
-          await api('/api/posts/' + b.dataset.reelLike + '/like', {
-            method:'POST'
-          });
+        </article>
+      `;
+    }).join('') || `
+      <div class="reels-empty">
+        <div>▶</div>
+        <h3>Hozircha Reels yo‘q</h3>
+        <p>Birinchi qisqa videoni joylang!</p>
+      </div>
+    `;
 
-          loadReels();
-        } catch (e) {
-          alert(e.message);
-        }
-      };
-    });
-
-    box.querySelectorAll('[data-reel-comment]').forEach(b => {
-      b.onclick = () => commentPost(b.dataset.reelComment);
-    });
-
-    box.querySelectorAll('[data-reel-share]').forEach(b => {
-      b.onclick = () => sharePost(b.dataset.reelShare);
-    });
+    setupReelVideos(box);
+    setupReelButtons(box);
 
   } catch (e) {
-    box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+    box.innerHTML = `
+      <div class="empty">${esc(e.message)}</div>
+    `;
   }
+}
+
+// VIDEO AUTOPLAY / PAUSE
+
+function setupReelVideos(box) {
+  const cards = [...box.querySelectorAll('[data-reel-card]')];
+
+  if (!cards.length) return;
+
+  const pauseAll = except => {
+    cards.forEach(card => {
+      const video = card.querySelector('video');
+
+      if (video && video !== except) {
+        video.pause();
+      }
+    });
+  };
+
+  cards.forEach(card => {
+    const video = card.querySelector('video');
+    const toggle = card.querySelector('[data-reel-toggle]');
+    const playIcon = card.querySelector('[data-reel-play]');
+    const sound = card.querySelector('[data-reel-sound]');
+    const progress = card.querySelector('.reel-progress span');
+
+    if (!video) return;
+
+    video.muted = true;
+
+    const updatePlayIcon = () => {
+      playIcon.classList.toggle('visible', video.paused);
+    };
+
+    toggle.onclick = () => {
+      if (video.paused) {
+        pauseAll(video);
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+
+      updatePlayIcon();
+    };
+
+    sound.onclick = e => {
+      e.stopPropagation();
+
+      video.muted = !video.muted;
+
+      sound.innerHTML = video.muted
+        ? '<span>🔇</span>'
+        : '<span>🔊</span>';
+    };
+
+    video.addEventListener('play', updatePlayIcon);
+    video.addEventListener('pause', updatePlayIcon);
+
+    video.addEventListener('timeupdate', () => {
+      if (!video.duration) return;
+
+      progress.style.width =
+        (video.currentTime / video.duration * 100) + '%';
+    });
+
+    video.addEventListener('ended', () => {
+      progress.style.width = '0%';
+    });
+  });
+
+  if ('IntersectionObserver' in window) {
+    reelsObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const card = entry.target;
+        const video = card.querySelector('video');
+
+        if (!video) return;
+
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+          pauseAll(video);
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+    }, {
+      threshold: [0, 0.25, 0.65, 1]
+    });
+
+    cards.forEach(card => reelsObserver.observe(card));
+  } else if (cards[0]) {
+    cards[0].querySelector('video')?.play().catch(() => {});
+  }
+}
+
+// REELS BUTTONS
+
+function setupReelButtons(box) {
+
+  box.querySelectorAll('[data-reel-user]').forEach(btn => {
+    btn.onclick = () => {
+      location.href =
+        '/profile.html?id=' +
+        encodeURIComponent(btn.dataset.reelUser);
+    };
+  });
+
+  box.querySelectorAll('[data-reel-like]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = btn.dataset.reelLike;
+
+      btn.disabled = true;
+
+      try {
+        await api('/api/posts/' + id + '/like', {
+          method: 'POST'
+        });
+
+        await loadReels();
+
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+  });
+
+  box.querySelectorAll('[data-reel-comment]').forEach(btn => {
+    btn.onclick = () => {
+      commentPost(btn.dataset.reelComment);
+    };
+  });
+
+  box.querySelectorAll('[data-reel-share]').forEach(btn => {
+    btn.onclick = () => {
+      sharePost(btn.dataset.reelShare);
+    };
+  });
 }
 
 // SEARCH
