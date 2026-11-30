@@ -104,7 +104,6 @@ function pub(user) {
   if (!user) return null;
 
   return {
-    lastSeen: user.lastSeen || null
     id: user.id,
     username: user.username,
     displayName: user.displayName || user.username,
@@ -113,7 +112,8 @@ function pub(user) {
     followers: user.followers || [],
     following: user.following || [],
     createdAt: user.createdAt,
-    verified: !!user.verified
+    verified: !!user.verified,
+    lastSeen: user.lastSeen || null
   };
 }
 
@@ -595,54 +595,7 @@ app.get('/api/chats', auth, (req, res) => {
   result.sort((a, b) => b.lastMessage.createdAt - a.lastMessage.createdAt);
   res.json(result);
 });
-// MESSAGE REACTIONS
-socket.on('message-reaction', payload => {
-  if (!socket.userId) return;
 
-  const messageId = String(payload?.messageId || '');
-  const emoji = String(payload?.emoji || '');
-
-  const allowed = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
-
-  if (!allowed.includes(emoji)) return;
-
-  const message = db.messages.find(m => m.id === messageId);
-
-  if (!message) return;
-
-  // Faqat xabar egasi yoki qabul qiluvchisi reaksiya qo‘ya oladi
-  if (message.from !== socket.userId &&
-      message.to !== socket.userId) return;
-
-  message.reactions ||= [];
-
-  const existing = message.reactions.find(
-    r => r.userId === socket.userId
-  );
-
-  if (existing?.emoji === emoji) {
-    message.reactions = message.reactions.filter(
-      r => r.userId !== socket.userId
-    );
-  } else if (existing) {
-    existing.emoji = emoji;
-  } else {
-    message.reactions.push({
-      userId: socket.userId,
-      emoji
-    });
-  }
-
-  save();
-
-  const update = {
-    messageId: message.id,
-    reactions: message.reactions
-  };
-
-  io.to('user:' + message.from).emit('message-reaction-updated', update);
-  io.to('user:' + message.to).emit('message-reaction-updated', update);
-});
 
 // GLOBAL CHAT
 
@@ -1154,33 +1107,44 @@ app.get('/api/admin/analytics', adminAuth, (req, res) => {
 
 io.on('connection', socket => {
 
-  // AUTH
-  socket.on('auth', (token, ack) => {
-    const userId = sessions.get(token);
-    const user = db.users.find(u => u.id === userId);
+ // AUTH
+socket.on('auth', (token, ack) => {
+  const userId = sessions.get(token);
+  const user = db.users.find(u => u.id === userId);
 
-    if (!userId || !user || user.banned) {
-      if (typeof ack === 'function') {
-        ack({ ok: false, error: 'Sessiya tugagan. Qayta kiring.' });
-      }
-      return;
+  if (!userId || !user || user.banned) {
+    if (typeof ack === 'function') {
+      ack({
+        ok: false,
+        error: 'Sessiya tugagan. Qayta kiring.'
+      });
     }
+    return;
+  }
 
-    socket.userId = userId;
-    socket.join('user:' + userId);
+  socket.userId = userId;
+  socket.join('user:' + userId);
 
-    const wasOnline = isOnline(userId);
+  const wasOnline = isOnline(userId);
 
-    if (!online.has(userId)) online.set(userId, new Set());
-    online.get(userId).add(socket.id);
+  if (!online.has(userId)) {
+    online.set(userId, new Set());
+  }
 
-if (!wasOnline) {
-  io.emit('presence', {
-    id: userId,
-    online: true,
-    lastSeen: user.lastSeen || null
-  });
-}
+  online.get(userId).add(socket.id);
+
+  if (!wasOnline) {
+    io.emit('presence', {
+      id: userId,
+      online: true,
+      lastSeen: user.lastSeen || null
+    });
+  }
+
+  if (typeof ack === 'function') {
+    ack({ ok: true });
+  }
+});
   // PRIVATE MESSAGE
   socket.on('private-message', payload => {
     if (!socket.userId) return;
@@ -1224,6 +1188,57 @@ if (!wasOnline) {
       '@' + (sender?.username || 'user') + ' sizga xabar yubordi.'
     );
   });
+  // MESSAGE REACTIONS
+socket.on('message-reaction', payload => {
+  if (!socket.userId) return;
+
+  const messageId = String(payload?.messageId || '');
+  const emoji = String(payload?.emoji || '');
+
+  const allowed = ['❤️', '😂', '🔥', '👍', '😮', '😢'];
+
+  if (!allowed.includes(emoji)) return;
+
+  const message = db.messages.find(m => m.id === messageId);
+  if (!message) return;
+
+  if (
+    message.from !== socket.userId &&
+    message.to !== socket.userId
+  ) return;
+
+  message.reactions ||= [];
+
+  const existing = message.reactions.find(
+    r => r.userId === socket.userId
+  );
+
+  if (existing?.emoji === emoji) {
+    message.reactions = message.reactions.filter(
+      r => r.userId !== socket.userId
+    );
+  } else if (existing) {
+    existing.emoji = emoji;
+  } else {
+    message.reactions.push({
+      userId: socket.userId,
+      emoji
+    });
+  }
+
+  save();
+
+  const update = {
+    messageId: message.id,
+    reactions: message.reactions
+  };
+
+  io.to('user:' + message.from)
+    .emit('message-reaction-updated', update);
+
+  io.to('user:' + message.to)
+    .emit('message-reaction-updated', update);
+});
 
   // GLOBAL MESSAGE
   socket.on('global-message', payload => {
@@ -1420,7 +1435,7 @@ if (!wasOnline) {
     });
   });
 
- // DISCONNECT
+// DISCONNECT
 socket.on('disconnect', () => {
   if (!socket.userId) return;
 
@@ -1448,6 +1463,18 @@ socket.on('disconnect', () => {
       lastSeen: user?.lastSeen || Date.now()
     });
   }
+});
+
+}); // io.on('connection') shu yerda yopiladi
+
+// HOME
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+// SERVER
+server.listen(PORT, '0.0.0.0', () => {
+  console.log('ROVAGRAM server ishga tushdi: ' + PORT);
 });
 
 // HOME
