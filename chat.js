@@ -656,6 +656,7 @@ function scrollBottom() {
 /* MESSAGE REACTIONS */
 
 
+
 function renderReactions(item, message) {
   let container = item.querySelector('.message-reactions');
 
@@ -672,7 +673,6 @@ function renderReactions(item, message) {
 
   emojis.forEach(emoji => {
     const users = reactions.filter(r => r.emoji === emoji);
-
     if (!users.length) return;
 
     const button = document.createElement('button');
@@ -686,10 +686,7 @@ function renderReactions(item, message) {
     button.textContent = emoji + ' ' + users.length;
 
     button.onclick = () => {
-      if (!socket?.connected) {
-        toast('Server bilan aloqa yo‘q.');
-        return;
-      }
+      if (!socket?.connected) return toast('Server bilan aloqa yo‘q.');
 
       socket.emit('message-reaction', {
         messageId: message.id,
@@ -700,30 +697,47 @@ function renderReactions(item, message) {
     container.append(button);
   });
 
-  // Reaksiya tanlash tugmasi
   const addButton = document.createElement('button');
   addButton.type = 'button';
   addButton.className = 'reaction-add';
-  addButton.textContent = '＋';
+  addButton.textContent = '+';
 
   addButton.onclick = () => {
-    const selected = prompt('Reaksiya tanlang: ❤️ 😂 🔥 👍 😮 😢');
+    let picker = item.querySelector('.reaction-picker');
 
-    if (!emojis.includes(selected)) return;
-
-    if (!socket?.connected) {
-      toast('Server bilan aloqa yo‘q.');
+    if (picker) {
+      picker.remove();
       return;
     }
 
-    socket.emit('message-reaction', {
-      messageId: message.id,
-      emoji: selected
+    picker = document.createElement('div');
+    picker.className = 'reaction-picker';
+
+    emojis.forEach(emoji => {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.textContent = emoji;
+
+      choice.onclick = () => {
+        if (!socket?.connected) return toast('Server bilan aloqa yo‘q.');
+
+        socket.emit('message-reaction', {
+          messageId: message.id,
+          emoji
+        });
+
+        picker.remove();
+      };
+
+      picker.append(choice);
     });
+
+    container.append(picker);
   };
 
   container.append(addButton);
 }
+
 
 
 /* CHAT */
