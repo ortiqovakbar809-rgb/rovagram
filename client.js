@@ -6,6 +6,9 @@ let mode = 'login';
 let socket = null;
 let feedCache = [];
 let globalSeen = new Set();
+let storyGroups = [];
+let activeStoryGroup = null;
+let activeStoryIndex = 0;
 
 const api = async (url, opts = {}) => {
   opts.headers = {
@@ -369,6 +372,7 @@ function home() {
     </div>
   `;
 
+  ensureStoryStyles();
   loadStories();
   loadFeed();
 
@@ -376,6 +380,8 @@ function home() {
 }
 
 // STORIES
+
+// STORIES — GROUPED + VIP
 
 async function loadStories() {
   const box = $('#stories');
@@ -388,37 +394,75 @@ async function loadStories() {
       throw Error('Story ma’lumotlari noto‘g‘ri');
     }
 
-    const stories = [
-      {id:'own', user:me, own:true},
-      ...list
-    ];
+    const grouped = new Map();
 
-    box.innerHTML = stories.map(s => `
-      <button class="story"
-        data-story="${esc(s.id)}"
-        data-own="${s.own ? '1' : '0'}">
+    list.forEach(story => {
+      const userId = String(story.userId || story.user?.id || '');
+      if (!userId || !story.user) return;
 
-        <span class="story-ring">
-          <img src="${esc(img(s.user?.avatar))}">
+      if (!grouped.has(userId)) {
+        grouped.set(userId, {
+          user: story.user,
+          stories: []
+        });
+      }
+
+      grouped.get(userId).stories.push(story);
+    });
+
+    storyGroups = [...grouped.values()];
+
+    // Eng eski Story birinchi bo‘lib ochiladi
+    storyGroups.forEach(group => {
+      group.stories.sort((a, b) => a.createdAt - b.createdAt);
+      group.vip = group.stories.some(s => s.vip === true);
+    });
+
+    const ownGroup = storyGroups.find(
+      g => String(g.user.id) === String(me.id)
+    );
+
+    const otherGroups = storyGroups.filter(
+      g => String(g.user.id) !== String(me.id)
+    );
+
+    const ownButton = `
+      <button class="story" id="ownStoryButton" type="button">
+        <span class="story-ring ${ownGroup?.vip ? 'vip-story' : ''}">
+          <img src="${esc(img(me.avatar))}" alt="Sizning avataringiz">
+        </span>
+        <small>${ownGroup ? 'Mening Storyim' : 'Story qo‘shish'}</small>
+      </button>
+    `;
+
+    box.innerHTML = ownButton + otherGroups.map((group, index) => `
+      <button
+        class="story"
+        type="button"
+        data-story-group="${index}">
+
+        <span class="story-ring ${group.vip ? 'vip-story' : ''}">
+          <img
+            src="${esc(img(group.user.avatar))}"
+            alt="${esc(group.user.username || 'user')}">
         </span>
 
-        <small>
-          ${s.own ? 'Story qo‘shish' : esc(s.user?.username || 'user')}
-        </small>
+        <small>${esc(group.user.username || 'user')}</small>
       </button>
     `).join('');
 
-    box.querySelectorAll('[data-story]').forEach(b => {
-      b.onclick = () => {
-        if (b.dataset.own === '1') {
-          addStory();
-        } else {
-          const story = list.find(
-            x => String(x.id) === String(b.dataset.story)
-          );
+    $('#ownStoryButton').onclick = () => {
+      if (ownGroup) {
+        openStoryGroup(ownGroup);
+      } else {
+        addStory();
+      }
+    };
 
-          viewStory(story);
-        }
+    box.querySelectorAll('[data-story-group]').forEach(button => {
+      button.onclick = () => {
+        const group = otherGroups[Number(button.dataset.storyGroup)];
+        if (group) openStoryGroup(group);
       };
     });
 
@@ -427,14 +471,14 @@ async function loadStories() {
 
     if ($('#stories')) {
       box.innerHTML = `
-        <div class="empty">
-          Storylarni yuklab bo‘lmadi
-        </div>
+        <div class="empty">Storylarni yuklab bo‘lmadi</div>
       `;
     }
   }
 }
 
+
+// STORY JOYLASH
 
 async function addStory() {
   const f = document.createElement('input');
@@ -442,8 +486,19 @@ async function addStory() {
   f.accept = 'image/*,video/*,audio/*';
 
   f.onchange = async () => {
-    const file = f.files[0];
+    const file = f.files?.[0];
     if (!file) return;
+
+    // Faqat Verified akkaunt VIP tanlay oladi
+    let vip = false;
+
+    if (me?.verified === true) {
+      vip = confirm(
+        'VIP Story joylamoqchimisiz?\n\n' +
+        'OK — VIP Story\n' +
+        'Cancel — Oddiy Story'
+      );
+    }
 
     try {
       const fd = new FormData();
@@ -454,11 +509,13 @@ async function addStory() {
         body: fd
       });
 
+      const mimetype = String(up.mimetype || '');
+
       let type = 'image';
 
-      if (up.mimetype.startsWith('video/')) {
+      if (mimetype.startsWith('video/')) {
         type = 'video';
-      } else if (up.mimetype.startsWith('audio/')) {
+      } else if (mimetype.startsWith('audio/')) {
         type = 'audio';
       }
 
@@ -466,12 +523,19 @@ async function addStory() {
         method: 'POST',
         body: JSON.stringify({
           url: up.url,
-          type
+          type,
+          vip
         })
       });
 
       await loadStories();
-      alert('Story muvaffaqiyatli joylandi!');
+
+      alert(
+        vip
+          ? 'VIP Story muvaffaqiyatli joylandi! ⭐'
+          : 'Story muvaffaqiyatli joylandi!'
+      );
+
     } catch (e) {
       alert(e.message);
     }
@@ -479,13 +543,378 @@ async function addStory() {
 
   f.click();
 }
-function viewStory(s) {
+
+
+// STORY GURUHINI OCHISH
+
+function openStoryGroup(group, startIndex = 0) {
+  if (!group?.stories?.length) return;
+
+  activeStoryGroup = group;
+  activeStoryIndex = Math.max(
+    0,
+    Math.min(startIndex, group.stories.length - 1)
+  );
+
+  renderActiveStory();
+}
+
+
+// STORY KO‘RISH
+
+function renderActiveStory() {
+  const viewer = $('#storyViewer');
+
+  if (!viewer || !activeStoryGroup) return;
+
+  const stories = activeStoryGroup.stories;
+  const s = stories[activeStoryIndex];
+
   if (!s) return;
 
-  const viewer = $('#storyViewer');
-  if (!viewer) return;
-
   viewer.hidden = false;
+
+  let media = '';
+
+  if (s.type === 'audio') {
+    media = `
+      <div class="story-music-player">
+        <div class="music-icon">♫</div>
+        <h3>Musiqa</h3>
+        <p>@${esc(s.user?.username || 'user')}</p>
+
+        <audio
+          src="${esc(s.url)}"
+          controls
+          autoplay
+          preload="auto">
+        </audio>
+      </div>
+    `;
+  } else if (s.type === 'video') {
+    media = `
+      <video
+        src="${esc(s.url)}"
+        controls
+        autoplay
+        playsinline>
+      </video>
+    `;
+  } else {
+    media = `
+      <img src="${esc(s.url)}" alt="Story">
+    `;
+  }
+
+  const progress = stories.map((story, index) => `
+    <span class="story-progress-part">
+      <i class="${index < activeStoryIndex ? 'completed' : ''}"></i>
+    </span>
+  `).join('');
+
+  viewer.innerHTML = `
+    <div class="story-backdrop" id="storyBackdrop"></div>
+
+    <div class="story-box">
+
+      <div class="story-progress">
+        ${progress}
+      </div>
+
+      <div class="story-owner">
+        <img src="${esc(img(s.user?.avatar))}" alt="">
+        <span>@${esc(s.user?.username || 'user')}</span>
+        ${s.vip ? '<b class="story-vip-label">★ VIP</b>' : ''}
+      </div>
+
+      <button class="story-close" id="closeStory" type="button">×</button>
+
+      <button
+        class="story-nav story-prev"
+        id="prevStory"
+        type="button"
+        aria-label="Oldingi Story">‹</button>
+
+      <div class="story-content">
+        ${media}
+      </div>
+
+      <button
+        class="story-nav story-next"
+        id="nextStory"
+        type="button"
+        aria-label="Keyingi Story">›</button>
+
+      <div class="story-counter">
+        ${activeStoryIndex + 1} / ${stories.length}
+      </div>
+
+    </div>
+  `;
+
+  const close = () => {
+    const audio = viewer.querySelector('audio');
+    const video = viewer.querySelector('video');
+
+    audio?.pause();
+    video?.pause();
+
+    viewer.hidden = true;
+    viewer.innerHTML = '';
+
+    activeStoryGroup = null;
+    activeStoryIndex = 0;
+  };
+
+  const move = direction => {
+    const next = activeStoryIndex + direction;
+
+    if (next < 0) return;
+
+    if (next >= stories.length) {
+      close();
+      return;
+    }
+
+    renderStoryAt(next);
+  };
+
+  $('#closeStory').onclick = close;
+  $('#storyBackdrop').onclick = close;
+  $('#prevStory').onclick = () => move(-1);
+  $('#nextStory').onclick = () => move(1);
+}
+
+
+// STORY INDEXINI O‘ZGARTIRISH
+
+function renderStoryAt(index) {
+  if (!activeStoryGroup) return;
+
+  const stories = activeStoryGroup.stories;
+
+  if (index < 0 || index >= stories.length) return;
+
+  const viewer = $('#storyViewer');
+  const oldAudio = viewer?.querySelector('audio');
+  const oldVideo = viewer?.querySelector('video');
+
+  oldAudio?.pause();
+  oldVideo?.pause();
+
+  activeStoryIndex = index;
+  renderActiveStory();
+}
+
+
+// STORY CSS
+
+function ensureStoryStyles() {
+  if ($('#vipStoryStyles')) return;
+
+  const style = document.createElement('style');
+  style.id = 'vipStoryStyles';
+
+  style.textContent = `
+    .story-ring.vip-story {
+      padding: 3px;
+      background: conic-gradient(
+        #fff1a6,
+        #d6a52b,
+        #fff0a0,
+        #a66b08,
+        #fff1a6
+      );
+      box-shadow: 0 0 13px rgba(234,179,8,.35);
+    }
+
+    .story-ring.vip-story img {
+      border: 2px solid #111;
+    }
+
+    .story-viewer[hidden] {
+      display: none !important;
+    }
+
+    .story-viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .story-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,.94);
+      backdrop-filter: blur(12px);
+    }
+
+    .story-box {
+      position: relative;
+      z-index: 1;
+      width: min(100%, 430px);
+      height: min(90dvh, 780px);
+      background: #111;
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 80px #0009;
+    }
+
+    .story-progress {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      display: flex;
+      gap: 4px;
+    }
+
+    .story-progress-part {
+      flex: 1;
+      height: 3px;
+      border-radius: 5px;
+      background: #ffffff55;
+      overflow: hidden;
+    }
+
+    .story-progress-part i {
+      display: block;
+      width: 0;
+      height: 100%;
+      background: white;
+    }
+
+    .story-progress-part i.completed {
+      width: 100%;
+    }
+
+    .story-owner {
+      position: absolute;
+      top: 25px;
+      left: 14px;
+      right: 60px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: white;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .story-owner img {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .story-vip-label {
+      color: #ffd45c;
+      font-size: 11px;
+      padding: 4px 7px;
+      border: 1px solid #d6a52b;
+      border-radius: 20px;
+    }
+
+    .story-close {
+      position: absolute;
+      z-index: 8;
+      top: 20px;
+      right: 14px;
+      width: 35px;
+      height: 35px;
+      border: 0;
+      border-radius: 50%;
+      color: white;
+      background: #ffffff25;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    .story-content {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #080808;
+    }
+
+    .story-content img,
+    .story-content video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .story-music-player {
+      width: 100%;
+      padding: 25px;
+      text-align: center;
+      color: white;
+    }
+
+    .story-music-player audio {
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    .music-icon {
+      font-size: 75px;
+      color: #e9bd4d;
+    }
+
+    .story-nav {
+      position: absolute;
+      z-index: 6;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 38px;
+      height: 55px;
+      border: 0;
+      border-radius: 12px;
+      color: white;
+      background: #0006;
+      font-size: 32px;
+      cursor: pointer;
+    }
+
+    .story-prev { left: 8px; }
+    .story-next { right: 8px; }
+
+    .story-counter {
+      position: absolute;
+      z-index: 5;
+      bottom: 12px;
+      right: 15px;
+      color: white;
+      font-size: 12px;
+      text-shadow: 0 1px 4px black;
+    }
+
+    @media(max-width: 600px) {
+      .story-viewer {
+        padding: 0;
+      }
+
+      .story-box {
+        width: 100%;
+        height: 100dvh;
+        border-radius: 0;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
 
   let media = '';
 
