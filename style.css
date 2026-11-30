@@ -3929,3 +3929,305 @@ body.light .share-modal {
     margin-bottom: 65px;
   }
 }
+
+/* =================================
+   ROVAGRAM INSTAGRAM STYLE REELS
+================================= */
+
+.reels-page {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.reels-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.reels-topbar h2 {
+  margin: 0;
+  font-size: 25px;
+}
+
+.reels-topbar p {
+  margin: 5px 0 0;
+  color: var(--muted, #999);
+  font-size: 13px;
+}
+
+.reels-refresh {
+  padding: 10px 15px;
+  border: 1px solid var(--line, #292b38);
+  background: var(--panel, #151724);
+  color: inherit;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.reels-feed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  max-height: calc(100dvh - 155px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: thin;
+  padding: 2px 10px 25px;
+}
+
+.reel-card {
+  position: relative;
+  width: min(100%, 410px);
+  height: min(730px, calc(100dvh - 175px));
+  min-height: 480px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #050505;
+  scroll-snap-align: start;
+  isolation: isolate;
+  box-shadow: 0 12px 40px #0005;
+}
+
+.reel-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #050505;
+}
+
+.reel-tap-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.reel-top-gradient,
+.reel-bottom-gradient {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.reel-top-gradient {
+  top: 0;
+  height: 150px;
+  background: linear-gradient(#0009, transparent);
+}
+
+.reel-bottom-gradient {
+  bottom: 0;
+  height: 240px;
+  background: linear-gradient(transparent, #000c);
+}
+
+.reel-header {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  right: 18px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font-weight: 900;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+.reel-sound {
+  width: 38px;
+  height: 38px;
+  border: 1px solid #ffffff45;
+  background: #0005;
+  border-radius: 50%;
+  color: white;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(10px);
+}
+
+.reel-info {
+  position: absolute;
+  z-index: 4;
+  bottom: 38px;
+  left: 17px;
+  right: 75px;
+  color: white;
+  pointer-events: none;
+}
+
+.reel-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: white;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.reel-author img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid white;
+  object-fit: cover;
+}
+
+.reel-caption {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.reel-actions {
+  position: absolute;
+  z-index: 5;
+  right: 13px;
+  bottom: 45px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 19px;
+}
+
+.reel-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  text-shadow: 0 2px 5px #0009;
+}
+
+.reel-action-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  background: #ffffff20;
+  backdrop-filter: blur(10px);
+  font-size: 25px;
+}
+
+.reel-action small {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.reel-action.liked .reel-action-icon {
+  color: #ff315b;
+}
+
+.reel-progress {
+  position: absolute;
+  z-index: 6;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #ffffff35;
+}
+
+.reel-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: white;
+}
+
+.reel-center-play {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: 65px;
+  height: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #0007;
+  color: white;
+  font-size: 25px;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.8);
+  transition: .2s;
+  pointer-events: none;
+}
+
+.reel-center-play.visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.reels-empty {
+  width: 100%;
+  padding: 65px 20px;
+  text-align: center;
+  border: 1px solid var(--line, #292b38);
+  border-radius: 22px;
+  background: var(--panel, #151724);
+}
+
+.reels-empty > div {
+  font-size: 45px;
+}
+
+.reels-empty h3 {
+  margin-bottom: 7px;
+}
+
+.reels-empty p {
+  color: var(--muted, #999);
+}
+
+@media (max-width: 700px) {
+  .reels-page {
+    width: 100%;
+  }
+
+  .reels-topbar {
+    padding: 0 12px;
+  }
+
+  .reels-feed {
+    max-height: calc(100dvh - 125px);
+    padding: 0 0 15px;
+    gap: 12px;
+  }
+
+  .reel-card {
+    width: min(100%, 430px);
+    height: calc(100dvh - 135px);
+    min-height: 420px;
+    border-radius: 15px;
+  }
+
+  .reels-topbar h2 {
+    font-size: 21px;
+  }
+}
