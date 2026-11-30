@@ -1543,214 +1543,8 @@ function myProfileView() {
     '/profile.html?id=' + encodeURIComponent(me.id);
 }
 
-/* ================================
-   ROVAGRAM THEME + LANGUAGE
-================================ */
 
-const rvLangs = {
-  uz: {
-    'Bosh sahifa':'Bosh sahifa',
-    'Qidiruv':'Qidiruv',
-    'Global chat':'Global chat',
-    'Chatlar':'Chatlar',
-    'Reels':'Reels',
-    'Post joylash':'Post joylash',
-    'Profil':'Profil',
-    'Yangi post':'Yangi post',
-    'Postni joylash':'Postni joylash',
-    'Postlar yo‘q. Post joylang!':'Postlar yo‘q. Post joylang!',
-    'Story qo‘shish':'Story qo‘shish',
-    'Storylar yuklanmoqda...':'Storylar yuklanmoqda...',
-    'Postlar yuklanmoqda...':'Postlar yuklanmoqda...',
-    'Story':'Story',
-    'Kimga yuboramiz?':'Kimga yuboramiz?',
-    'Yopish':'Yopish',
-    'Uzatish':'Uzatish',
-    'Ulashish':'Ulashish',
-    'Izoh':'Izoh',
-    'Yangilash':'Yangilash',
-    'Nimalar bilan bo‘lishmoqchisiz?':'Nimalar bilan bo‘lishmoqchisiz?',
-    'Nik yoki ism qidirish...':'Nik yoki ism qidirish...',
-    'Foydalanuvchi topilmadi':'Foydalanuvchi topilmadi',
-    'Hali shaxsiy chat yo‘q':'Hali shaxsiy chat yo‘q',
-    'Global chatga yozing...':'Global chatga yozing...',
-    'Yuborish':'Yuborish',
-    'Musiqa':'Musiqa',
-    'Post muvaffaqiyatli joylandi!':'Post muvaffaqiyatli joylandi!',
-    'Rasm yoki video tanlang':'Rasm yoki video tanlang',
-    'Yuklanmoqda...':'Yuklanmoqda...',
-    'Story muvaffaqiyatli joylandi!':'Story muvaffaqiyatli joylandi!',
-    'Storylarni yuklab bo‘lmadi':'Storylarni yuklab bo‘lmadi',
-    'Hali chatlaringiz yo‘q':'Hali chatlaringiz yo‘q',
-    'Qisqa videolar lentasi':'Qisqa videolar lentasi',
-    'Post yuborildi':'Post yuborildi',
-    'Ovozli xabar':'Ovozli xabar',
-    'Avval yozishgan foydalanuvchilaringiz':'Avval yozishgan foydalanuvchilaringiz',
-    'Online':'Online',
-    'Yangi post':'Yangi post'
-  },
-
-  ru: {
-    'Bosh sahifa':'Главная',
-    'Qidiruv':'Поиск',
-    'Global chat':'Глобальный чат',
-    'Chatlar':'Чаты',
-    'Reels':'Рилсы',
-    'Post joylash':'Создать пост',
-    'Profil':'Профиль',
-    'Yangi post':'Новый пост',
-    'Postni joylash':'Опубликовать',
-    'Postlar yo‘q. Post joylang!':'Постов нет. Создайте пост!',
-    'Story qo‘shish':'Добавить историю',
-    'Storylar yuklanmoqda...':'Загрузка историй...',
-    'Postlar yuklanmoqda...':'Загрузка постов...',
-    'Story':'История',
-    'Kimga yuboramiz?':'Кому отправить?',
-    'Yopish':'Закрыть',
-    'Uzatish':'Отправить',
-    'Ulashish':'Поделиться',
-    'Izoh':'Комментарий',
-    'Yangilash':'Обновить',
-    'Nimalar bilan bo‘lishmoqchisiz?':'Чем хотите поделиться?',
-    'Nik yoki ism qidirish...':'Поиск имени или ника...',
-    'Foydalanuvchi topilmadi':'Пользователь не найден',
-    'Hali shaxsiy chat yo‘q':'Личных чатов пока нет',
-    'Global chatga yozing...':'Напишите в глобальный чат...',
-    'Yuborish':'Отправить',
-    'Musiqa':'Музыка',
-    'Post muvaffaqiyatli joylandi!':'Пост успешно опубликован!',
-    'Rasm yoki video tanlang':'Выберите фото или видео',
-    'Yuklanmoqda...':'Загрузка...',
-    'Story muvaffaqiyatli joylandi!':'История успешно опубликована!',
-    'Storylarni yuklab bo‘lmadi':'Не удалось загрузить истории',
-    'Hali chatlaringiz yo‘q':'Чатов пока нет',
-    'Qisqa videolar lentasi':'Лента коротких видео',
-    'Post yuborildi':'Пост отправлен',
-    'Ovozli xabar':'Голосовое сообщение',
-    'Avval yozishgan foydalanuvlaringiz':'Ваши контакты',
-    'Avval yozishgan foydalanuvlaringiz':'Пользователи, с которыми вы общались',
-    'Online':'В сети',
-    'Hozircha Reels videolari yo‘q. Video post joylang!':'Рилсов пока нет. Опубликуйте видео!'
-  },
-
-  en: {
-    'Bosh sahifa':'Home',
-    'Qidiruv':'Search',
-    'Global chat':'Global chat',
-    'Chatlar':'Chats',
-    'Reels':'Reels',
-    'Post joylash':'Create post',
-    'Profil':'Profile',
-    'Yangi post':'New post',
-    'Postni joylash':'Publish post',
-    'Postlar yo‘q. Post joylang!':'No posts yet. Create a post!',
-    'Story qo‘shish':'Add story',
-    'Storylar yuklanmoqda...':'Loading stories...',
-    'Postlar yuklanmoqda...':'Loading posts...',
-    'Story':'Story',
-    'Kimga yuboramiz?':'Send to whom?',
-    'Yopish':'Close',
-    'Uzatish':'Send',
-    'Ulashish':'Share',
-    'Izoh':'Comment',
-    'Yangilash':'Refresh',
-    'Nimalar bilan bo‘lishmoqchisiz?':'What would you like to share?',
-    'Nik yoki ism qidirish...':'Search name or username...',
-    'Foydalanuvchi topilmadi':'User not found',
-    'Hali shaxsiy chat yo‘q':'No private chats yet',
-    'Global chatga yozing...':'Write in global chat...',
-    'Yuborish':'Send',
-    'Musiqa':'Music',
-    'Post muvaffaqiyatli joylandi!':'Post published successfully!',
-    'Rasm yoki video tanlang':'Choose an image or video',
-    'Yuklanmoqda...':'Uploading...',
-    'Story muvaffaqiyatli joylandi!':'Story published successfully!',
-    'Storylarni yuklab bo‘lmadi':'Could not load stories',
-    'Hali chatlaringiz yo‘q':'No chats yet',
-    'Qisqa videolar lentasi':'Short video feed',
-    'Post yuborildi':'Post shared',
-    'Ovozli xabar':'Voice message',
-    'Avval yozishgan foydalanuvlaringiz':'Your previous contacts',
-    'Online':'Online',
-    'Hozircha Reels videolari yo‘q. Video post joylang!':'No Reels yet. Publish a video!'
-  }
-};
-
-function rvGetLang() {
-  return localStorage.getItem('rovagramLang') || 'uz';
-}
-
-function rvSetLang(lang) {
-  localStorage.setItem('rovagramLang', lang);
-  rvTranslatePage();
-}
-
-function rvTranslateText(text) {
-  const lang = rvGetLang();
-  return rvLangs[lang]?.[text] || text;
-}
-
-function rvTranslatePage() {
-  const lang = rvGetLang();
-
-  document.documentElement.lang = lang;
-
-  const walker = document.createTreeWalker(
-    document.body,
-    NodeFilter.SHOW_TEXT
-  );
-
-  const nodes = [];
-
-  while (walker.nextNode()) {
-    nodes.push(walker.currentNode);
-  }
-
-  nodes.forEach(node => {
-    if (!node.__rvOriginal) {
-      node.__rvOriginal = node.nodeValue;
-    }
-
-    const original = node.__rvOriginal.trim();
-
-    if (!original) return;
-
-    const translated = rvTranslateText(original);
-
-    if (translated !== original) {
-      node.nodeValue = node.nodeValue.replace(
-        original,
-        translated
-      );
-    } else if (
-      Object.values(rvLangs).some(
-        dict => Object.values(dict).includes(original)
-      )
-    ) {
-      node.nodeValue = node.nodeValue.replace(
-        original,
-        original
-      );
-    }
-  });
-
-  document.querySelectorAll(
-    'input[placeholder],textarea[placeholder]'
-  ).forEach(el => {
-    if (!el.dataset.rvOriginal) {
-      el.dataset.rvOriginal = el.placeholder;
-    }
-
-    el.placeholder =
-      rvTranslateText(el.dataset.rvOriginal);
-  });
-
-  const langButton = document.querySelector('#rvLanguage');
-
-  if (langButton) {
-  langButton.value = lang;
-  }
-}
+/* ROVAGRAM THEME SETTINGS */
 
 /* THEME */
 
@@ -1762,16 +1556,14 @@ function rvSetTheme(theme) {
   const btn = document.querySelector('#rvTheme');
 
   if (btn) {
-    btn.textContent =
-      theme === 'light' ? '☀️' : '🌙';
+    btn.textContent = theme === 'light' ? '☀️' : '🌙';
   }
 }
 
 function rvToggleTheme() {
-  const next =
-    document.body.classList.contains('light')
-      ? 'dark'
-      : 'light';
+  const next = document.body.classList.contains('light')
+    ? 'dark'
+    : 'light';
 
   rvSetTheme(next);
 }
@@ -1782,11 +1574,9 @@ function rvCreateSettings() {
   if (document.querySelector('#rvSettings')) return;
 
   const header = document.querySelector('.rov-header');
-
   if (!header) return;
 
   const box = document.createElement('div');
-
   box.id = 'rvSettings';
 
   box.innerHTML = `
@@ -1796,29 +1586,14 @@ function rvCreateSettings() {
       title="Theme">
       🌙
     </button>
-
-    <select id="rvLanguage"
-      class="small-btn"
-      aria-label="Language">
-
-      <option value="uz">UZ</option>
-      <option value="ru">RU</option>
-      <option value="en">EN</option>
-
-    </select>
   `;
 
   header.appendChild(box);
 
-  document.querySelector('#rvTheme').onclick =
-    rvToggleTheme;
-
-  document.querySelector('#rvLanguage').onchange =
-    e => rvSetLang(e.target.value);
+  document.querySelector('#rvTheme').onclick = rvToggleTheme;
 }
 
 /* INITIALIZATION */
-
 
 function rvInitialize() {
   rvSetTheme(
@@ -1826,104 +1601,18 @@ function rvInitialize() {
   );
 
   rvCreateSettings();
-
-  const language = document.querySelector('#rvLanguage');
-
-  if (language) {
-    const savedLang = localStorage.getItem('rovagramLang') || 'uz';
-
-    language.value = savedLang;
-
-    language.onchange = e => {
-      rvSetLang(e.target.value);
-    };
-  }
-
-  rvTranslatePage();
 }
 
-/* DYNAMIC CONTENT */
+/* DYNAMIC SETTINGS */
 
 const rvObserver = new MutationObserver(() => {
   rvCreateSettings();
-  rvTranslatePage();
 });
 
 rvObserver.observe(document.body, {
-  childList:true,
-  subtree:true
+  childList: true,
+  subtree: true
 });
 
 document.addEventListener('DOMContentLoaded', rvInitialize);
-
 window.addEventListener('load', rvInitialize);
-/* ROVAGRAM MULTI LANGUAGE FIX */
-
-const translations = {
-  uz: {
-    home: "Bosh sahifa",
-    reels: "Reels",
-    messages: "Xabarlar",
-    profile: "Profil",
-    search: "Qidirish",
-    login: "Kirish",
-    register: "Ro‘yxatdan o‘tish",
-    settings: "Sozlamalar"
-  },
-  ru: {
-    home: "Главная",
-    reels: "Рилс",
-    messages: "Сообщения",
-    profile: "Профиль",
-    search: "Поиск",
-    login: "Войти",
-    register: "Регистрация",
-    settings: "Настройки"
-  },
-  en: {
-    home: "Home",
-    reels: "Reels",
-    messages: "Messages",
-    profile: "Profile",
-    search: "Search",
-    login: "Login",
-    register: "Sign up",
-    settings: "Settings"
-  }
-};
-
-function setLanguage(lang) {
-  if (!translations[lang]) return;
-
-  localStorage.setItem("rovagramLanguage", lang);
-
-  document.querySelectorAll("[data-i18n]").forEach(el => {
-    const key = el.dataset.i18n;
-
-    if (translations[lang][key]) {
-      el.textContent = translations[lang][key];
-    }
-  });
-
-  document.querySelectorAll("[data-language]").forEach(btn => {
-    btn.classList.toggle(
-      "active",
-      btn.dataset.language === lang
-    );
-  });
-}
-
-function loadLanguage() {
-  const lang = localStorage.getItem("rovagramLanguage") || "uz";
-  setLanguage(lang);
-}
-
-document.addEventListener("click", e => {
-  const btn = e.target.closest("[data-language]");
-
-  if (btn) {
-    setLanguage(btn.dataset.language);
-  }
-});
-
-loadLanguage();
