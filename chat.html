@@ -159,6 +159,87 @@ body{margin:0;background:#080b12;color:#f3f6ff;font-family:Arial,sans-serif}
   font-size: 10px;
   margin-top: 3px;
 }
+    
+/* Xabar reaksiyalari */
+.message-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.reaction-button {
+  background: #172033 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #29364c !important;
+  border-radius: 20px !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+}
+
+/* Bosib ushlash menyusi */
+.message-action-menu {
+  position: fixed;
+  z-index: 99999;
+  min-width: 180px;
+  padding: 9px;
+  border-radius: 15px;
+  background: #111827;
+  border: 1px solid #29364c;
+  box-shadow: 0 12px 35px rgba(0,0,0,.5);
+  animation: menuAppear .15s ease;
+}
+
+.action-reactions {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #29364c;
+}
+
+.action-reactions button {
+  border: 0 !important;
+  background: transparent !important;
+  color: white !important;
+  padding: 5px !important;
+  font-size: 21px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.action-reactions button:hover {
+  background: #263449 !important;
+}
+
+.action-edit {
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: #1b2940 !important;
+  color: #e2e8f0 !important;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.action-edit:hover {
+  background: #263c5c !important;
+}
+
+@keyframes menuAppear {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 
 }
 </style>
