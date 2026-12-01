@@ -2238,35 +2238,9 @@ function setupAccountSwitcher() {
   if (!button) return;
 
   button.onclick = e => {
-    if (rvLongPressTriggered) {
-      rvLongPressTriggered = false;
-      e.preventDefault();
-      return;
-    }
-
-    myProfileView();
-  };
-
-  button.addEventListener('pointerdown', () => {
-    rvLongPressTriggered = false;
-
-    clearTimeout(rvLongPressTimer);
-
-    rvLongPressTimer = setTimeout(() => {
-      rvLongPressTriggered = true;
-      rvShowAccounts();
-    }, 600);
-  });
-
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(event => {
-    button.addEventListener(event, () => {
-      clearTimeout(rvLongPressTimer);
-    });
-  });
-
-  button.addEventListener('contextmenu', e => {
     e.preventDefault();
-  });
+    rvShowAccounts();
+  };
 }
 
 function rvShowAccounts() {
