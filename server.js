@@ -1516,14 +1516,4 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('ROVAGRAM server ishga tushdi: ' + PORT);
 });
 
-// HOME
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-// SERVER
-
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('ROVAGRAM server ishga tushdi: ' + PORT);
-});
