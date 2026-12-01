@@ -2611,3 +2611,174 @@ function rvShowAddAccount() {
 
   document.head.appendChild(style);
 })();
+// ===== ROVAGRAM ACCOUNT SWITCHER =====
+const RV_ACCOUNTS_KEY = 'rovagramAccounts';
+
+function rvGetAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem(RV_ACCOUNTS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function rvRememberAccount(user, authToken) {
+  if (!user || !authToken) return;
+
+  let accounts = rvGetAccounts();
+
+  accounts = accounts.filter(a => String(a.id) !== String(user.id));
+
+  accounts.unshift({
+    id: user.id,
+    username: user.username || user.name || 'Account',
+    avatar: user.avatar || '',
+    token: authToken
+  });
+
+  localStorage.setItem(RV_ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+function rvAccountSwitcher() {
+  const accounts = rvGetAccounts();
+  const currentToken = localStorage.getItem('vyroToken');
+
+  const modal = document.createElement('div');
+  modal.className = 'rv-switch-overlay';
+
+  modal.innerHTML = `
+    <div class="rv-switch-box">
+      <div class="rv-switch-header">
+        <h2>Akkauntlar</h2>
+        <button class="rv-switch-close">&times;</button>
+      </div>
+
+      <div class="rv-switch-list">
+        ${accounts.map(a => `
+          <button class="rv-switch-item"
+            data-token="${encodeURIComponent(a.token)}">
+
+            <img src="${a.avatar || ''}"
+              onerror="this.style.display='none'">
+
+            <div class="rv-switch-user">
+              <strong>${escapeHtml(a.username)}</strong>
+              <small>${a.token === currentToken ? 'Faol akkaunt' : 'Almashtirish'}</small>
+            </div>
+
+            ${a.token === currentToken ? '<span>✓</span>' : ''}
+          </button>
+        `).join('')}
+      </div>
+
+      <button class="rv-switch-add">
+        <span>＋</span> Akkaunt qo‘shish
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  modal.querySelector('.rv-switch-close').onclick = () => modal.remove();
+
+  modal.onclick = e => {
+    if (e.target === modal) modal.remove();
+  };
+
+  modal.querySelectorAll('.rv-switch-item').forEach(btn => {
+    btn.onclick = () => {
+      const selectedToken = decodeURIComponent(btn.dataset.token);
+
+      if (selectedToken === currentToken) {
+        modal.remove();
+        myProfileView();
+        return;
+      }
+
+      localStorage.setItem('vyroToken', selectedToken);
+      location.reload();
+    };
+  });
+
+  modal.querySelector('.rv-switch-add').onclick = async () => {
+    const username = prompt('Login yoki username:');
+    if (!username) return;
+
+    const password = prompt('Parol:');
+    if (!password) return;
+
+    try {
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await r.json();
+
+      if (!r.ok) {
+        alert(data.message || data.error || 'Login amalga oshmadi');
+        return;
+      }
+
+      const newToken = data.token || data.accessToken;
+      const newUser = data.user || data.me;
+
+      if (!newToken || !newUser) {
+        alert('Server javobi mos kelmadi.');
+        return;
+      }
+
+      rvRememberAccount(newUser, newToken);
+      localStorage.setItem('vyroToken', newToken);
+      location.reload();
+
+    } catch (err) {
+      alert('Server bilan bog‘lanib bo‘lmadi.');
+    }
+  };
+}
+
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[c]));
+}
+
+function setupAccountSwitcher() {
+  const btn = document.querySelector('#topProfile');
+  if (!btn || btn.dataset.rvSwitchReady) return;
+
+  btn.dataset.rvSwitchReady = '1';
+
+  let timer;
+  let longPressed = false;
+
+  btn.addEventListener('pointerdown', () => {
+    longPressed = false;
+
+    timer = setTimeout(() => {
+      longPressed = true;
+      rvAccountSwitcher();
+    }, 600);
+  });
+
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(event => {
+    btn.addEventListener(event, () => clearTimeout(timer));
+  });
+
+  btn.addEventListener('click', e => {
+    if (longPressed) {
+      e.preventDefault();
+      e.stopPropagation();
+      longPressed = false;
+      return;
+    }
+
+    myProfileView();
+  });
+}
