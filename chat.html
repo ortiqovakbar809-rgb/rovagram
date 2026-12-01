@@ -239,7 +239,25 @@ body{margin:0;background:#080b12;color:#f3f6ff;font-family:Arial,sans-serif}
     transform: translateY(0) scale(1);
   }
 }
+#attachBtn {
+  padding: 10px 13px;
+  border: 1px solid #26344b;
+  border-radius: 12px;
+  background: #18243a;
+  color: white;
+  font-size: 21px;
+  cursor: pointer;
+}
 
+#attachmentPreview {
+  padding: 0 12px 10px;
+  color: #38bdf8;
+  font-size: 13px;
+}
+
+#attachmentPreview:empty {
+  display: none;
+}
 
 }
 </style>
@@ -256,10 +274,28 @@ body{margin:0;background:#080b12;color:#f3f6ff;font-family:Arial,sans-serif}
   <div class="chat-empty">Xabarlar yuklanmoqda...</div>
 </main>
 
+
 <form id="composer">
-  <input id="messageInput" type="text" placeholder="Xabar yozing..." autocomplete="off">
+  <button type="button" id="attachBtn" title="Fayl biriktirish">📎</button>
+
+  <input
+    type="file"
+    id="attachmentInput"
+    hidden
+    accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+  >
+
+  <input
+    id="messageInput"
+    type="text"
+    placeholder="Xabar yozing..."
+    autocomplete="off"
+  >
+
   <button type="submit">Yuborish</button>
 </form>
+<div id="attachmentPreview"></div>
+
 
 </div>
 
