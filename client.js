@@ -2213,25 +2213,25 @@ function rvSaveAccounts(list) {
   );
 }
 
-function rvRememberAccount(user, accountToken) {
-  if (!user?.id || !accountToken) return;
-
+function rvRememberAccount(user, token) {
   let accounts = rvGetAccounts();
 
-  accounts = accounts.filter(
-    a => a.id !== user.id
+  // Bir xil akkauntni qayta qo‘shmaslik
+  accounts = accounts.filter(a =>
+    String(a.id) !== String(user.id) &&
+    String(a.username).toLowerCase() !==
+    String(user.username).toLowerCase()
   );
 
-  accounts.unshift({
+  accounts.push({
     id: user.id,
     username: user.username,
     displayName: user.displayName || user.username,
     avatar: user.avatar || '',
-    verified: !!user.verified,
-    token: accountToken
+    token
   });
 
-  rvSaveAccounts(accounts);
+  localStorage.setItem('rovagramAccounts', JSON.stringify(accounts));
 }
 
 function setupAccountSwitcher() {
