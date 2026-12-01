@@ -541,9 +541,7 @@ app.post('/api/posts/:id/comments', auth, (req, res) => {
   save();
   res.json(comment);
 });
-if (!canViewPost(req.user.id, post)) {
-  return res.status(403).json({ error: 'Bu post yopiq.' });
-}
+
 // PRIVATE ACCOUNT SETTINGS
 
 app.patch('/api/profile/privacy', auth, (req, res) => {
