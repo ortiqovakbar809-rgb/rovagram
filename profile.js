@@ -113,6 +113,13 @@ async function renderProfile() {
       ${own ? `
         <div class="profile-dropdown" id="profileMenu" hidden>
           <button id="editToggle">✎ Profilni tahrirlash</button>
+          <button id="privacyToggle">
+  🔒 Yopiq akkauntni yoqish/o‘chirish
+</button>
+
+<button id="requestsToggle">
+  ♙ Obuna so‘rovlari
+</button>
           <button id="passwordToggle">♙ Parolni o‘zgartirish</button>
           <button id="themeToggle">◐ Mavzuni almashtirish</button>
           <button id="verifiedToggle">
@@ -158,12 +165,16 @@ async function renderProfile() {
               Profilni ulashish
             </button>
           ` : `
-            <button class="profile-action primary-action" id="follow">
-              ${profile.followers.some(x => String(x) === String(me.id))
-                ? 'Obunani bekor qilish'
-                : '＋ Obuna bo‘lish'}
-            </button>
-
+          ```
+<button class="profile-action primary-action" id="follow">
+  ${profile.followers.some(x => String(x) === String(me.id))
+    ? 'Obunani bekor qilish'
+    : profile.followRequested
+      ? 'So‘rov yuborilgan'
+      : profile.privateAccount
+        ? '🔒 Obuna so‘rash'
+        : '＋ Obuna bo‘lish'}
+</button>
             <a class="profile-action secondary-action"
                href="/chat.html?with=${encodeURIComponent(profile.id)}">
               ✉ Xabar yozish
@@ -772,23 +783,122 @@ function postTile(p) {
 
 function bindProfileEvents(own) {
   if (!own) {
-    $('#follow').onclick = async () => {
-      try {
-        await api('/api/follow/' + profile.id, {
-          method: 'POST'
-        });
+$('#follow').onclick = async () => {
+  try {
+    const result = await api('/api/follow/' + profile.id, {
+      method: 'POST'
+    });
 
-        await renderProfile();
-      } catch (e) {
-        alert(e.message);
-      }
-    };
+    if (result.requested) {
+      alert('Obuna so‘rovi yuborildi!');
+    }
 
+    await renderProfile();
+
+  } catch (e) {
+    alert(e.message);
+  }
+};
   } else {
     const menu = $('#profileMenu');
     const menuToggle = $('#menuToggle');
 
     menuToggle.onclick = () => {
+      // YOPIQ AKKAUNT
+
+$('#privacyToggle').onclick = async () => {
+  try {
+    const next = !profile.privateAccount;
+
+    await api('/api/profile/privacy', {
+      method: 'PATCH',
+      body: JSON.stringify({ privateAccount: next })
+    });
+
+    await renderProfile();
+
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+// OBUNA SO'ROVLARI
+
+$('#requestsToggle').onclick = async () => {
+  menu.hidden = true;
+
+  try {
+    const requests = await api('/api/follow-requests');
+
+    const modal = $('#connectionsModal');
+    modal.hidden = false;
+
+    modal.innerHTML = `
+      <div class="connections-backdrop" id="connectionsCloseBg"></div>
+
+      <section class="connections-box">
+        <header class="connections-header">
+          <h3>Obuna so‘rovlari</h3>
+          <button id="connectionsClose">×</button>
+        </header>
+
+        <div class="connections-list">
+          ${
+            requests.length
+              ? requests.map(u => `
+                <div class="connection-user">
+                  <img src="${esc(img(u.avatar))}" alt="">
+                  <span>
+                    <b>${esc(u.displayName || u.username)}</b>
+                    <small>@${esc(u.username)}</small>
+                  </span>
+
+                  <button data-accept="${esc(u.id)}">
+                    ✓
+                  </button>
+
+                  <button data-reject="${esc(u.id)}">
+                    ✕
+                  </button>
+                </div>
+              `).join('')
+              : '<div class="connections-empty">Hozircha so‘rovlar yo‘q.</div>'
+          }
+        </div>
+      </section>
+    `;
+
+    const close = () => modal.hidden = true;
+
+    $('#connectionsClose').onclick = close;
+    $('#connectionsCloseBg').onclick = close;
+
+    modal.querySelectorAll('[data-accept]').forEach(btn => {
+      btn.onclick = async () => {
+        await api('/api/follow-requests/' + btn.dataset.accept, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'accept' })
+        });
+
+        $('#requestsToggle').click();
+      };
+    });
+
+    modal.querySelectorAll('[data-reject]').forEach(btn => {
+      btn.onclick = async () => {
+        await api('/api/follow-requests/' + btn.dataset.reject, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'reject' })
+        });
+
+        $('#requestsToggle').click();
+      };
+    });
+
+  } catch (e) {
+    alert(e.message);
+  }
+};
       menu.hidden = !menu.hidden;
       menuToggle.setAttribute('aria-expanded', String(!menu.hidden));
     };
