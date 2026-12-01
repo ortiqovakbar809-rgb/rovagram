@@ -2366,38 +2366,50 @@ function rvShowAccounts() {
   };
 }
 
+
 function rvShowAddAccount() {
   document.querySelector('#rvAddAccountModal')?.remove();
 
   const modal = document.createElement('div');
   modal.id = 'rvAddAccountModal';
 
+  let authMode = 'login';
+
   modal.innerHTML = `
     <div class="rv-account-backdrop"></div>
 
     <section class="rv-account-box">
-
       <button class="rv-account-close">×</button>
 
       <h2>Akkaunt qo‘shish</h2>
 
       <p class="rv-account-subtitle">
-        Mavjud ROVAGRAM akkauntingizga kiring
+        Mavjud akkauntga kiring yoki yangi akkaunt yarating
       </p>
 
-      <form id="rvAddAccountForm">
+      <div style="display:flex;gap:8px;margin-bottom:18px">
+        <button type="button" id="rvLoginTab"
+          class="rv-account-submit" style="margin:0">
+          Kirish
+        </button>
 
-        <input
-          name="username"
+        <button type="button" id="rvRegisterTab"
+          class="rv-account-submit"
+          style="margin:0;background:#302b40">
+          Ro‘yxatdan o‘tish
+        </button>
+      </div>
+
+      <form id="rvAddAccountForm">
+        <input name="username"
           placeholder="Nickname"
           autocomplete="username"
           required>
 
-        <input
-          name="password"
+        <input name="password"
           type="password"
           placeholder="Parol"
-          autocomplete="current-password"
+          autocomplete="new-password"
           required>
 
         <p id="rvAddAccountError"></p>
@@ -2405,9 +2417,7 @@ function rvShowAddAccount() {
         <button type="submit" class="rv-account-submit">
           Akkauntga kirish
         </button>
-
       </form>
-
     </section>
   `;
 
@@ -2418,23 +2428,47 @@ function rvShowAddAccount() {
   modal.querySelector('.rv-account-close').onclick = close;
   modal.querySelector('.rv-account-backdrop').onclick = close;
 
+  const loginTab = modal.querySelector('#rvLoginTab');
+  const registerTab = modal.querySelector('#rvRegisterTab');
+  const submit = modal.querySelector('.rv-account-submit:last-child');
+
+  function setMode(next) {
+    authMode = next;
+
+    loginTab.style.background =
+      next === 'login' ? 'linear-gradient(110deg,#7046c9,#3979e8)' : '#302b40';
+
+    registerTab.style.background =
+      next === 'register' ? 'linear-gradient(110deg,#7046c9,#3979e8)' : '#302b40';
+
+    submit.textContent =
+      next === 'login' ? 'Akkauntga kirish' : 'Akkaunt yaratish';
+  }
+
+  loginTab.onclick = () => setMode('login');
+  registerTab.onclick = () => setMode('register');
+
   modal.querySelector('#rvAddAccountForm').onsubmit = async e => {
     e.preventDefault();
 
     const form = new FormData(e.target);
     const error = modal.querySelector('#rvAddAccountError');
-    const submit = modal.querySelector('.rv-account-submit');
 
     submit.disabled = true;
     submit.textContent = 'Tekshirilmoqda...';
     error.textContent = '';
 
     try {
-      const response = await fetch('/api/login', {
+      const accounts = rvGetAccounts();
+      const limit = me?.verified ? 10 : 3;
+
+      if (accounts.length >= limit) {
+        throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
+      }
+
+      const response = await fetch('/api/' + authMode, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           username: form.get('username'),
           password: form.get('password')
@@ -2444,26 +2478,30 @@ function rvShowAddAccount() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw Error(data.error || 'Kirishda xatolik');
+        throw Error(data.error || 'Xatolik yuz berdi');
       }
 
-      const accounts = rvGetAccounts();
+      if (!data.token) {
+        throw Error('Server token qaytarmadi.');
+      }
 
-      const exists = accounts.some(
-        a => a.id === data.user.id
-      );
+      const userResponse = await fetch('/api/me', {
+        headers: {
+          Authorization: 'Bearer ' + data.token
+        }
+      });
 
-      if (exists) {
+      const user = await userResponse.json();
+
+      if (!userResponse.ok || !user.id) {
+        throw Error('Akkaunt ma’lumotlarini olishda xatolik.');
+      }
+
+      if (accounts.some(a => String(a.id) === String(user.id))) {
         throw Error('Bu akkaunt allaqachon qo‘shilgan.');
       }
 
-      const limit = me?.verified ? 10 : 3;
-
-      if (accounts.length >= limit) {
-        throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
-      }
-
-      rvRememberAccount(data.user, data.token);
+      rvRememberAccount(user, data.token);
 
       localStorage.setItem('vyroToken', data.token);
 
@@ -2472,7 +2510,7 @@ function rvShowAddAccount() {
     } catch (err) {
       error.textContent = err.message;
       submit.disabled = false;
-      submit.textContent = 'Akkauntga kirish';
+      setMode(authMode);
     }
   };
 }
