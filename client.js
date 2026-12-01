@@ -96,6 +96,7 @@ async function boot() {
 
   try {
     me = await api('/api/me');
+    rvRememberAccount(me, token());
     showApp();
 
     socket = io();
@@ -194,7 +195,7 @@ function showApp() {
   $('#myAvatar').src = img(me.avatar);
 
   setupNavigation();
-  $('#topProfile').onclick = myProfileView;
+  setupAccountSwitcher();
 
   if (localStorage.getItem('rovagramTheme') === 'light') {
     document.body.classList.add('light');
@@ -2184,3 +2185,455 @@ rvObserver.observe(document.body, {
 
 document.addEventListener('DOMContentLoaded', rvInitialize);
 window.addEventListener('load', rvInitialize);
+
+/* ROVAGRAM ACCOUNT SWITCHER */
+
+const RV_ACCOUNTS_KEY = 'rovagramAccounts';
+
+let rvLongPressTimer = null;
+let rvLongPressTriggered = false;
+
+function rvGetAccounts() {
+  try {
+    const list = JSON.parse(
+      localStorage.getItem(RV_ACCOUNTS_KEY) || '[]'
+    );
+
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function rvSaveAccounts(list) {
+  localStorage.setItem(
+    RV_ACCOUNTS_KEY,
+    JSON.stringify(list)
+  );
+}
+
+function rvRememberAccount(user, accountToken) {
+  if (!user?.id || !accountToken) return;
+
+  let accounts = rvGetAccounts();
+
+  accounts = accounts.filter(
+    a => a.id !== user.id
+  );
+
+  accounts.unshift({
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName || user.username,
+    avatar: user.avatar || '',
+    verified: !!user.verified,
+    token: accountToken
+  });
+
+  rvSaveAccounts(accounts);
+}
+
+function setupAccountSwitcher() {
+  const button = $('#topProfile');
+  if (!button) return;
+
+  button.onclick = e => {
+    if (rvLongPressTriggered) {
+      rvLongPressTriggered = false;
+      e.preventDefault();
+      return;
+    }
+
+    myProfileView();
+  };
+
+  button.addEventListener('pointerdown', () => {
+    rvLongPressTriggered = false;
+
+    clearTimeout(rvLongPressTimer);
+
+    rvLongPressTimer = setTimeout(() => {
+      rvLongPressTriggered = true;
+      rvShowAccounts();
+    }, 600);
+  });
+
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(event => {
+    button.addEventListener(event, () => {
+      clearTimeout(rvLongPressTimer);
+    });
+  });
+
+  button.addEventListener('contextmenu', e => {
+    e.preventDefault();
+  });
+}
+
+function rvShowAccounts() {
+  document.querySelector('#rvAccountModal')?.remove();
+
+  const accounts = rvGetAccounts();
+  const currentLimit = me?.verified ? 10 : 3;
+
+  const modal = document.createElement('div');
+  modal.id = 'rvAccountModal';
+
+  modal.innerHTML = `
+    <div class="rv-account-backdrop"></div>
+
+    <section class="rv-account-box">
+
+      <button class="rv-account-close">×</button>
+
+      <h2>Akkauntlar</h2>
+      <p class="rv-account-subtitle">
+        Akkauntlar orasida tez almashing
+      </p>
+
+      <div class="rv-account-list">
+        ${accounts.map(a => `
+          <button
+            class="rv-account-item"
+            data-account-id="${esc(a.id)}">
+
+            <img src="${esc(img(a.avatar))}">
+
+            <span>
+              <b>${esc(a.displayName || a.username)}</b>
+              <small>@${esc(a.username)}</small>
+            </span>
+
+            ${a.id === me?.id
+              ? '<i class="rv-account-current">Faol</i>'
+              : '<span class="rv-account-arrow">›</span>'}
+          </button>
+        `).join('')}
+      </div>
+
+      <button class="rv-account-add">
+        <span>＋</span>
+        Akkaunt qo‘shish
+      </button>
+
+      <small class="rv-account-limit">
+        ${accounts.length}/${currentLimit} ta akkaunt
+      </small>
+
+    </section>
+  `;
+
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+
+  modal.querySelector('.rv-account-close').onclick = close;
+  modal.querySelector('.rv-account-backdrop').onclick = close;
+
+  modal.querySelectorAll('[data-account-id]').forEach(btn => {
+    btn.onclick = () => {
+      const selected = accounts.find(
+        a => a.id === btn.dataset.accountId
+      );
+
+      if (!selected || selected.id === me?.id) {
+        close();
+        return;
+      }
+
+      localStorage.setItem('vyroToken', selected.token);
+      location.reload();
+    };
+  });
+
+  modal.querySelector('.rv-account-add').onclick = () => {
+    if (accounts.length >= currentLimit) {
+      alert(
+        `Sizning limitingiz ${currentLimit} ta akkaunt.`
+      );
+      return;
+    }
+
+    close();
+    rvShowAddAccount();
+  };
+}
+
+function rvShowAddAccount() {
+  document.querySelector('#rvAddAccountModal')?.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'rvAddAccountModal';
+
+  modal.innerHTML = `
+    <div class="rv-account-backdrop"></div>
+
+    <section class="rv-account-box">
+
+      <button class="rv-account-close">×</button>
+
+      <h2>Akkaunt qo‘shish</h2>
+
+      <p class="rv-account-subtitle">
+        Mavjud ROVAGRAM akkauntingizga kiring
+      </p>
+
+      <form id="rvAddAccountForm">
+
+        <input
+          name="username"
+          placeholder="Nickname"
+          autocomplete="username"
+          required>
+
+        <input
+          name="password"
+          type="password"
+          placeholder="Parol"
+          autocomplete="current-password"
+          required>
+
+        <p id="rvAddAccountError"></p>
+
+        <button type="submit" class="rv-account-submit">
+          Akkauntga kirish
+        </button>
+
+      </form>
+
+    </section>
+  `;
+
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+
+  modal.querySelector('.rv-account-close').onclick = close;
+  modal.querySelector('.rv-account-backdrop').onclick = close;
+
+  modal.querySelector('#rvAddAccountForm').onsubmit = async e => {
+    e.preventDefault();
+
+    const form = new FormData(e.target);
+    const error = modal.querySelector('#rvAddAccountError');
+    const submit = modal.querySelector('.rv-account-submit');
+
+    submit.disabled = true;
+    submit.textContent = 'Tekshirilmoqda...';
+    error.textContent = '';
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          username: form.get('username'),
+          password: form.get('password')
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw Error(data.error || 'Kirishda xatolik');
+      }
+
+      const accounts = rvGetAccounts();
+
+      const exists = accounts.some(
+        a => a.id === data.user.id
+      );
+
+      if (exists) {
+        throw Error('Bu akkaunt allaqachon qo‘shilgan.');
+      }
+
+      const limit = me?.verified ? 10 : 3;
+
+      if (accounts.length >= limit) {
+        throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
+      }
+
+      rvRememberAccount(data.user, data.token);
+
+      localStorage.setItem('vyroToken', data.token);
+
+      location.reload();
+
+    } catch (err) {
+      error.textContent = err.message;
+      submit.disabled = false;
+      submit.textContent = 'Akkauntga kirish';
+    }
+  };
+}
+
+/* ACCOUNT SWITCHER STYLES */
+
+(function rvAccountStyles() {
+  if (document.querySelector('#rvAccountStyles')) return;
+
+  const style = document.createElement('style');
+  style.id = 'rvAccountStyles';
+
+  style.textContent = `
+    #rvAccountModal,
+    #rvAddAccountModal {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .rv-account-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,.75);
+      backdrop-filter: blur(8px);
+    }
+
+    .rv-account-box {
+      position: relative;
+      width: min(100%, 390px);
+      max-height: 85dvh;
+      overflow-y: auto;
+      padding: 25px;
+      border: 1px solid #343047;
+      border-radius: 23px;
+      background: #15131f;
+      color: white;
+      box-shadow: 0 20px 70px #0009;
+    }
+
+    .rv-account-box h2 {
+      margin: 0 35px 7px 0;
+      font-size: 23px;
+    }
+
+    .rv-account-subtitle {
+      color: #aaa3bd;
+      font-size: 13px;
+      margin: 0 0 20px;
+    }
+
+    .rv-account-close {
+      position: absolute;
+      top: 13px;
+      right: 14px;
+      width: 35px;
+      height: 35px;
+      border: 0;
+      border-radius: 50%;
+      background: #ffffff12;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    .rv-account-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-height: 350px;
+      overflow-y: auto;
+    }
+
+    .rv-account-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #ffffff12;
+      border-radius: 14px;
+      background: #ffffff08;
+      color: white;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .rv-account-item img {
+      width: 43px;
+      height: 43px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .rv-account-item span:nth-child(2) {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .rv-account-item small {
+      color: #aaa3bd;
+    }
+
+    .rv-account-current {
+      color: #a78bfa;
+      font-size: 12px;
+      font-style: normal;
+    }
+
+    .rv-account-arrow {
+      font-size: 23px;
+      color: #a78bfa;
+    }
+
+    .rv-account-add,
+    .rv-account-submit {
+      width: 100%;
+      margin-top: 17px;
+      padding: 13px;
+      border: 0;
+      border-radius: 13px;
+      background: linear-gradient(110deg,#7046c9,#3979e8);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .rv-account-add span {
+      font-size: 19px;
+      margin-right: 7px;
+    }
+
+    .rv-account-limit {
+      display: block;
+      margin-top: 13px;
+      color: #aaa3bd;
+      text-align: center;
+    }
+
+    #rvAddAccountForm input {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin: 12px 0;
+      padding: 14px;
+      border: 1px solid #393449;
+      border-radius: 12px;
+      outline: none;
+      background: #211e2c;
+      color: white;
+    }
+
+    #rvAddAccountError {
+      color: #ff7777;
+      font-size: 13px;
+    }
+
+    .rv-account-submit:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+  `;
+
+  document.head.appendChild(style);
+})();
