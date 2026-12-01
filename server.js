@@ -92,11 +92,51 @@ const storage = multer.diskStorage({
   }
 });
 
+const allowedMimeTypes = [
+  // Rasmlar
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+
+  // Video
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+
+  // Audio
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/ogg',
+  'audio/webm',
+  'audio/mp4',
+  'audio/aac',
+
+  // Hujjatlar
+  'application/pdf',
+  'text/plain',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/zip',
+  'application/x-zip-compressed'
+];
+
 const upload = multer({
   storage,
-  limits: { fileSize: 50 * 1024 * 1024 },
+  limits: {
+    fileSize: 50 * 1024 * 1024
+  },
   fileFilter: (req, file, cb) => {
-    cb(null, /^(image|video|audio)\//.test(file.mimetype));
+    if (allowedMimeTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Bu fayl turini yuborish mumkin emas.'));
+    }
   }
 });
 
@@ -335,14 +375,16 @@ app.patch('/api/profile', auth, (req, res) => {
 
 app.post('/api/upload', auth, upload.single('media'), (req, res) => {
   if (!req.file) {
-    return res.status(400).json({ error: 'Rasm yoki video tanlang.' });
+    return res.status(400).json({
+      error: 'Fayl tanlanmagan.'
+    });
   }
 
   res.json({
     url: '/uploads/' + req.file.filename,
     mimetype: req.file.mimetype,
     size: req.file.size,
-    filename: req.file.filename
+    filename: path.basename(req.file.originalname)
   });
 });
 
@@ -1145,49 +1187,92 @@ socket.on('auth', (token, ack) => {
     ack({ ok: true });
   }
 });
-  // PRIVATE MESSAGE
-  socket.on('private-message', payload => {
-    if (!socket.userId) return;
+ // PRIVATE MESSAGE
+socket.on('private-message', payload => {
+  if (!socket.userId) return;
 
-    const to = String(payload?.to || '');
-    const text = String(payload?.text || '').trim().slice(0, 3000);
-    const postId = payload?.postId || null;
-    const audioUrl = payload?.audioUrl || null;
+  const to = String(payload?.to || '');
+  const text = String(payload?.text || '').trim().slice(0, 3000);
+  const postId = payload?.postId || null;
+  const audioUrl = payload?.audioUrl || null;
 
-    const target = db.users.find(u => u.id === to);
+  let attachment = null;
 
-    if (!target || to === socket.userId || target.banned) return;
-    if (!text && !postId && !audioUrl) return;
-    if (postId && !db.posts.some(p => p.id === postId)) return;
-    if (audioUrl && !String(audioUrl).startsWith('/uploads/')) return;
+  const target = db.users.find(u => u.id === to);
 
-    const message = {
-      reactions: [],
-      id: uid(),
-      from: socket.userId,
-      to,
-      text,
-      postId,
-      audioUrl,
-      read: false,
-      createdAt: Date.now()
+  if (!target || to === socket.userId || target.banned) return;
+
+  if (postId && !db.posts.some(p => p.id === postId)) return;
+
+  if (audioUrl) {
+    if (
+      typeof audioUrl !== 'string' ||
+      !audioUrl.startsWith('/uploads/') ||
+      path.basename(audioUrl) !== audioUrl.slice('/uploads/'.length) ||
+      !fs.existsSync(path.join(UP, path.basename(audioUrl)))
+    ) return;
+  }
+
+  if (payload?.attachment) {
+    const file = payload.attachment;
+
+    if (
+      typeof file.url !== 'string' ||
+      !file.url.startsWith('/uploads/')
+    ) return;
+
+    const filename = path.basename(file.url);
+
+    if (
+      !filename ||
+      filename !== file.url.slice('/uploads/'.length) ||
+      !fs.existsSync(path.join(UP, filename))
+    ) return;
+
+    const stats = fs.statSync(path.join(UP, filename));
+
+    if (!stats.isFile() || stats.size > 30 * 1024 * 1024) return;
+
+    if (!allowedMimeTypes.includes(file.mimetype)) return;
+
+    attachment = {
+      url: '/uploads/' + filename,
+      filename: path.basename(String(file.filename || 'Fayl')).slice(0, 150),
+      mimetype: file.mimetype,
+      size: stats.size
     };
+  }
 
-    db.messages.push(message);
-    save();
+  if (!text && !postId && !audioUrl && !attachment) return;
 
-    io.to('user:' + socket.userId).emit('private-message', message);
-    io.to('user:' + to).emit('private-message', message);
+  const message = {
+    reactions: [],
+    id: uid(),
+    from: socket.userId,
+    to,
+    text,
+    postId,
+    audioUrl,
+    attachment,
+    read: false,
+    createdAt: Date.now()
+  };
 
-    const sender = db.users.find(u => u.id === socket.userId);
+  db.messages.push(message);
+  save();
 
-    notify(
-      to,
-      socket.userId,
-      'message',
-      '@' + (sender?.username || 'user') + ' sizga xabar yubordi.'
-    );
-  });
+  io.to('user:' + socket.userId).emit('private-message', message);
+  io.to('user:' + to).emit('private-message', message);
+
+  const sender = db.users.find(u => u.id === socket.userId);
+
+  notify(
+    to,
+    socket.userId,
+    'message',
+    '@' + (sender?.username || 'user') + ' sizga xabar yubordi.'
+  );
+});
   // MESSAGE REACTIONS
 socket.on('message-reaction', payload => {
   if (!socket.userId) return;
@@ -1257,7 +1342,7 @@ socket.on('edit-message', payload => {
   if (message.from !== socket.userId) return;
 
   // Faqat oddiy matnli xabarlar tahrirlanadi
-  if (message.postId || message.audioUrl) return;
+ if (message.postId || message.audioUrl || message.attachment) return;
 
   message.text = newText;
   message.edited = true;
