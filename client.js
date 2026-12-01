@@ -2430,8 +2430,7 @@ function rvShowAddAccount() {
 
   const loginTab = modal.querySelector('#rvLoginTab');
   const registerTab = modal.querySelector('#rvRegisterTab');
-  const submit = modal.querySelector('.rv-account-submit:last-child');
-
+const submit = modal.querySelector('#rvAddAccountForm button[type="submit"]');
   function setMode(next) {
     authMode = next;
 
@@ -2462,9 +2461,9 @@ function rvShowAddAccount() {
       const accounts = rvGetAccounts();
       const limit = me?.verified ? 10 : 3;
 
-      if (accounts.length >= limit) {
-        throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
-      }
+   if (authMode === 'register' && accounts.length >= limit) {
+  throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
+}
 
       const response = await fetch('/api/' + authMode, {
         method: 'POST',
