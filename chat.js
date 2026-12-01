@@ -640,6 +640,85 @@ function addChatTools() {
   composer.parentNode.insertBefore(status, composer);
 }
 
+/* FILE ATTACHMENTS */
+
+function setupAttachments() {
+  const attachBtn = $('#attachBtn');
+  const fileInput = $('#attachmentInput');
+  const preview = $('#attachmentPreview');
+
+  if (!attachBtn || !fileInput) {
+    console.error('Fayl biriktirish elementlari topilmadi.');
+    return;
+  }
+
+  attachBtn.onclick = () => fileInput.click();
+
+  fileInput.onchange = () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+
+    if (file.size > 30 * 1024 * 1024) {
+      toast('Fayl hajmi 30 MB dan oshmasin.');
+      fileInput.value = '';
+      return;
+    }
+
+    preview.textContent =
+      '📎 ' + file.name + ' (' +
+      (file.size / 1024 / 1024).toFixed(2) + ' MB)';
+
+    sendAttachment(file);
+  };
+}
+
+async function sendAttachment(file) {
+  const attachBtn = $('#attachBtn');
+  const preview = $('#attachmentPreview');
+
+  try {
+    if (!socket?.connected) {
+      throw Error('Server bilan aloqa yo‘q.');
+    }
+
+    attachBtn.disabled = true;
+    preview.textContent = 'Fayl yuklanmoqda...';
+
+    const form = new FormData();
+    form.append('media', file, file.name);
+
+    const uploaded = await api('/api/upload', {
+      method: 'POST',
+      body: form
+    });
+
+    socket.emit('private-message', {
+      to: id,
+      text: '',
+      attachment: {
+        url: uploaded.url,
+        filename: file.name,
+        mimetype: uploaded.mimetype,
+        size: uploaded.size
+      }
+    });
+
+    preview.textContent = '✓ Fayl yuborildi';
+    toast('Fayl yuborildi!');
+  } catch (e) {
+    preview.textContent = '';
+    toast(e.message || 'Fayl yuborilmadi.');
+  } finally {
+    attachBtn.disabled = false;
+    $('#attachmentInput').value = '';
+
+    setTimeout(() => {
+      if (preview) preview.textContent = '';
+    }, 2500);
+  }
+}
+
+
 function showTyping(text) {
   const el = $('#typingIndicator');
   if (!el) return;
@@ -731,10 +810,11 @@ function showMessageMenu(item, message) {
 
   menu.append(reactionRow);
 
-  if (
+if (
     message.from === me.id &&
     !message.postId &&
-    !message.audioUrl
+    !message.audioUrl &&
+    !message.attachment
   ) {
     const editButton = document.createElement('button');
     editButton.className = 'action-edit';
@@ -880,6 +960,7 @@ async function loadChat() {
   });
 
   addChatTools();
+  setupAttachments();
 
   socket = io();
 
@@ -1089,6 +1170,37 @@ async function render(message) {
     } catch {
       item.textContent = 'Ulashilgan post mavjud emas.';
     }
+    
+} else if (message.attachment) {
+  const file = message.attachment;
+  const url = esc(file.url);
+  const name = esc(file.filename || 'Fayl');
+  const type = String(file.mimetype || '');
+  const size = (Number(file.size || 0) / 1024 / 1024).toFixed(2);
+
+  let content = '';
+
+  if (type.startsWith('image/')) {
+    content = `<img src="${url}" alt="${name}" loading="lazy">`;
+  } else if (type.startsWith('video/')) {
+    content = `<video src="${url}" controls playsinline></video>`;
+  } else if (type.startsWith('audio/')) {
+    content = `<audio src="${url}" controls></audio>`;
+  } else {
+    content = `
+      <a href="${url}" target="_blank"
+         rel="noopener noreferrer" download="${name}">
+        📄 ${name}
+      </a>
+    `;
+  }
+
+  item.innerHTML = `
+    <div class="shared-media">${content}</div>
+    <small>${name} · ${size} MB</small>
+    <small>${time(message.createdAt)}</small>
+  `;
+
   } else if (message.audioUrl) {
     item.innerHTML = `
       <div>🎙 Ovozli xabar</div>
