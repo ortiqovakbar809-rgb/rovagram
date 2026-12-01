@@ -153,7 +153,8 @@ function pub(user) {
     following: user.following || [],
     createdAt: user.createdAt,
     verified: !!user.verified,
-    lastSeen: user.lastSeen || null
+    lastSeen: user.lastSeen || null,
+    privateAccount: !!user.privateAccount
   };
 }
 
@@ -348,12 +349,26 @@ app.get('/api/profile/:id', auth, (req, res) => {
     u.id === req.params.id || u.username === req.params.id
   );
 
-  if (!user) return res.status(404).json({ error: 'Profil topilmadi.' });
+  if (!user) {
+    return res.status(404).json({ error: 'Profil topilmadi.' });
+  }
+
+  const own = user.id === req.user.id;
+  const isFollower = (user.followers || []).includes(req.user.id);
+  const isPrivate = !!user.privateAccount;
+
+  const canView = own || !isPrivate || isFollower;
+
+  const posts = canView
+    ? db.posts.filter(p => p.userId === user.id).map(postWithUser)
+    : [];
 
   res.json({
     ...pub(user),
     online: isOnline(user.id),
-    posts: db.posts.filter(p => p.userId === user.id).map(postWithUser)
+    posts,
+    canView,
+    followRequested: (user.followRequests || []).includes(req.user.id)
   });
 });
 
@@ -425,7 +440,9 @@ app.post('/api/posts', auth, (req, res) => {
 
 app.get('/api/feed', auth, (req, res) => {
   res.json(
-    db.posts.slice()
+    db.posts
+      .filter(p => canViewPost(req.user.id, p))
+      .slice()
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(postWithUser)
   );
@@ -435,6 +452,7 @@ app.get('/api/reels', auth, (req, res) => {
   res.json(
     db.posts
       .filter(p => p.type === 'video')
+      .filter(p => canViewPost(req.user.id, p))
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(postWithUser)
   );
@@ -442,10 +460,17 @@ app.get('/api/reels', auth, (req, res) => {
 
 app.get('/api/posts/:id', auth, (req, res) => {
   const post = db.posts.find(p => p.id === req.params.id);
-  if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
+
+  if (!post) {
+    return res.status(404).json({ error: 'Post topilmadi.' });
+  }
+
+  if (!canViewPost(req.user.id, post)) {
+    return res.status(403).json({ error: 'Bu post yopiq profilga tegishli.' });
+  }
+
   res.json(postWithUser(post));
 });
-
 app.post('/api/posts/:id/view', auth, (req, res) => {
   const post = db.posts.find(p => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: 'Post topilmadi.' });
@@ -516,38 +541,140 @@ app.post('/api/posts/:id/comments', auth, (req, res) => {
   save();
   res.json(comment);
 });
+if (!canViewPost(req.user.id, post)) {
+  return res.status(403).json({ error: 'Bu post yopiq.' });
+}
+// PRIVATE ACCOUNT SETTINGS
 
-// FOLLOW
+app.patch('/api/profile/privacy', auth, (req, res) => {
+  req.user.privateAccount = !!req.body.privateAccount;
+  req.user.followRequests ||= [];
+
+  save();
+
+  res.json({
+    privateAccount: req.user.privateAccount
+  });
+});
+
+// FOLLOW + FOLLOW REQUESTS
 
 app.post('/api/follow/:id', auth, (req, res) => {
   const target = db.users.find(u => u.id === req.params.id);
 
-  if (!target) return res.status(404).json({ error: 'Foydalanuvchi topilmadi.' });
+  if (!target) {
+    return res.status(404).json({ error: 'Foydalanuvchi topilmadi.' });
+  }
+
   if (target.id === req.user.id) {
     return res.status(400).json({ error: 'O‘zingizga obuna bo‘la olmaysiz.' });
   }
 
   req.user.following ||= [];
   target.followers ||= [];
+  target.followRequests ||= [];
 
-  const index = req.user.following.indexOf(target.id);
-  let following;
+  const alreadyFollowing = target.followers.includes(req.user.id);
 
-  if (index >= 0) {
-    req.user.following.splice(index, 1);
+  if (alreadyFollowing) {
+    req.user.following = req.user.following.filter(id => id !== target.id);
     target.followers = target.followers.filter(id => id !== req.user.id);
-    following = false;
-  } else {
-    req.user.following.push(target.id);
-    target.followers.push(req.user.id);
-    following = true;
-    notify(target.id, req.user.id, 'follow', '@' + req.user.username + ' sizga obuna bo‘ldi.');
+
+    save();
+    return res.json({ following: false, requested: false });
+  }
+
+  if (target.privateAccount) {
+    if (target.followRequests.includes(req.user.id)) {
+      return res.json({ following: false, requested: true });
+    }
+
+    target.followRequests.push(req.user.id);
+
+    notify(
+      target.id,
+      req.user.id,
+      'follow-request',
+      '@' + req.user.username + ' sizga obuna bo‘lishni so‘radi.'
+    );
+
+    save();
+
+    return res.json({ following: false, requested: true });
+  }
+
+  req.user.following.push(target.id);
+  target.followers.push(req.user.id);
+
+  notify(
+    target.id,
+    req.user.id,
+    'follow',
+    '@' + req.user.username + ' sizga obuna bo‘ldi.'
+  );
+
+  save();
+
+  res.json({ following: true, requested: false });
+});
+
+// SO'ROVLARNI KO'RISH
+
+app.get('/api/follow-requests', auth, (req, res) => {
+  const requests = req.user.followRequests || [];
+
+  res.json(
+    requests.map(id => {
+      const user = db.users.find(u => u.id === id);
+      return user ? pub(user) : null;
+    }).filter(Boolean)
+  );
+});
+
+// SO'ROVNI QABUL QILISH / RAD ETISH
+
+app.post('/api/follow-requests/:id', auth, (req, res) => {
+  const requesterId = req.params.id;
+  const action = String(req.body.action || '');
+
+  req.user.followRequests ||= [];
+
+  if (!req.user.followRequests.includes(requesterId)) {
+    return res.status(404).json({ error: 'So‘rov topilmadi.' });
+  }
+
+  const requester = db.users.find(u => u.id === requesterId);
+
+  req.user.followRequests = req.user.followRequests.filter(
+    id => id !== requesterId
+  );
+
+  if (action === 'accept' && requester) {
+    req.user.followers ||= [];
+    requester.following ||= [];
+
+    if (!req.user.followers.includes(requesterId)) {
+      req.user.followers.push(requesterId);
+    }
+
+    if (!requester.following.includes(req.user.id)) {
+      requester.following.push(req.user.id);
+    }
+
+    notify(
+      requesterId,
+      req.user.id,
+      'follow-accepted',
+      '@' + req.user.username + ' obuna so‘rovingizni qabul qildi.'
+    );
+  } else if (action !== 'reject') {
+    return res.status(400).json({ error: 'Noto‘g‘ri amal.' });
   }
 
   save();
-  res.json({ following, followers: target.followers.length });
-});
 
+  res.json({ ok: true, action });
+});
 // NOTIFICATIONS
 
 app.get('/api/notifications', auth, (req, res) => {
@@ -887,6 +1014,19 @@ app.get('/api/admin/posts', adminAuth, (req, res) => {
       .map(postWithUser)
   );
 });
+function canViewUserPosts(viewerId, ownerId) {
+  const owner = db.users.find(u => u.id === ownerId);
+
+  if (!owner) return false;
+  if (owner.id === viewerId) return true;
+  if (!owner.privateAccount) return true;
+
+  return (owner.followers || []).includes(viewerId);
+}
+
+function canViewPost(viewerId, post) {
+  return canViewUserPosts(viewerId, post.userId);
+}
 
 // BAN / UNBAN
 
