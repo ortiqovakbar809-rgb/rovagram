@@ -191,6 +191,7 @@ function getDeviceId(req) {
   ).trim().slice(0, 100);
 }
 
+
 function checkDeviceAccount(req, res, user) {
   const deviceId = getDeviceId(req);
 
@@ -205,21 +206,29 @@ function checkDeviceAccount(req, res, user) {
 
   const accounts = db.deviceAccounts[deviceId] ||= [];
 
-  // Takroriy IDlarni olib tashlash
+  // Takroriy akkaunt IDlarini tozalash
   const uniqueAccounts = [...new Set(accounts)];
 
   db.deviceAccounts[deviceId] = uniqueAccounts;
 
-  // Verified qiymatini tekshirish
-  const isVerified =
+  // Qurilmaga bog‘langan akkauntlar orasida Verified bormi?
+  const hasVerifiedAccount =
     user.verified === true ||
     user.verified === 1 ||
-    user.verified === 'true';
+    user.verified === 'true' ||
+    uniqueAccounts.some(id => {
+      const account = db.users.find(u => u.id === id);
 
-  // Verified: 10 ta, oddiy: 3 ta
-  const limit = isVerified ? 10 : 3;
+      return account && (
+        account.verified === true ||
+        account.verified === 1 ||
+        account.verified === 'true'
+      );
+    });
 
-  // Ushbu foydalanuvchi oldin qo‘shilganmi?
+  // Verified qurilma: 10 ta, oddiy qurilma: 3 ta
+  const limit = hasVerifiedAccount ? 10 : 3;
+
   const alreadyAdded = uniqueAccounts.includes(user.id);
 
   if (!alreadyAdded && uniqueAccounts.length >= limit) {
@@ -235,6 +244,7 @@ function checkDeviceAccount(req, res, user) {
   save();
   return true;
 }
+
 function adminAuth(req, res, next) {
   const token = String(req.headers.authorization || '')
     .replace(/^Bearer\s+/i, '');
