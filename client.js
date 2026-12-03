@@ -1014,52 +1014,6 @@ async function loadFeed() {
   }
 }
 
-
-      // Faqat layk sonini yangilash
-      const updated = await api('/api/posts/' + encodeURIComponent(postId));
-
-      post.likes = updated.likes || [];
-
-      b.innerHTML = `♥ ${post.likes.length}`;
-
-    } catch (e) {
-      alert(e.message);
-    } finally {
-      b.disabled = false;
-    }
-  };
-});
-    });
-
-    f.querySelectorAll('[data-comment]').forEach(b => {
-      b.onclick = () => commentPost(b.dataset.comment);
-    });
-
-    f.querySelectorAll('[data-share]').forEach(b => {
-      b.onclick = () => sharePost(b.dataset.share);
-    });
-    f.querySelectorAll('[data-repost]').forEach(b => {
-  b.onclick = () => repostPost(b.dataset.repost, b);
-});
-
-    f.querySelectorAll('[data-user]').forEach(b => {
-      b.onclick = () => {
-        location.href = '/profile.html?id=' +
-          encodeURIComponent(b.dataset.user);
-      };
-    });
-
-    observePostViews(f);
-
-  } catch (e) {
-    if ($('#feed')) {
-      $('#feed').innerHTML =
-        `<div class="empty">${esc(e.message)}</div>`;
-    }
-  }
-}
-
-
 function postHTML(p) {
   const url = esc(p.url || '');
 
