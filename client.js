@@ -940,6 +940,7 @@ function ensureStoryStyles() {
 
 // FEED
 
+
 async function loadFeed() {
   try {
     feedCache = await api('/api/feed');
@@ -951,20 +952,68 @@ async function loadFeed() {
       '<div class="empty panel">Postlar yo‘q. Post joylang!</div>';
 
     f.querySelectorAll('[data-like]').forEach(b => {
-  b.onclick = async () => {
-    if (b.disabled) return;
+      b.onclick = async () => {
+        if (b.disabled) return;
 
-    const postId = b.dataset.like;
-    const post = feedCache.find(p => String(p.id) === String(postId));
+        const id = b.dataset.like;
+        b.disabled = true;
 
-    if (!post) return;
+        try {
+          await api('/api/posts/' + encodeURIComponent(id) + '/like', {
+            method: 'POST'
+          });
 
-    b.disabled = true;
+          const updated = await api('/api/posts/' + encodeURIComponent(id));
+          const post = feedCache.find(p => String(p.id) === String(id));
 
-    try {
-      await api('/api/posts/' + encodeURIComponent(postId) + '/like', {
-        method: 'POST'
-      });
+          if (post) post.likes = updated.likes || [];
+
+          b.textContent = '♥ ' + (updated.likes || []).length;
+
+          const liked = (updated.likes || []).some(x =>
+            String(x) === String(me.id) ||
+            String(x?.userId) === String(me.id)
+          );
+
+          b.classList.toggle('liked', liked);
+
+        } catch (e) {
+          alert(e.message);
+        } finally {
+          b.disabled = false;
+        }
+      };
+    });
+
+    f.querySelectorAll('[data-comment]').forEach(b => {
+      b.onclick = () => commentPost(b.dataset.comment);
+    });
+
+    f.querySelectorAll('[data-share]').forEach(b => {
+      b.onclick = () => sharePost(b.dataset.share);
+    });
+
+    f.querySelectorAll('[data-repost]').forEach(b => {
+      b.onclick = () => repostPost(b.dataset.repost, b);
+    });
+
+    f.querySelectorAll('[data-user]').forEach(b => {
+      b.onclick = () => {
+        location.href = '/profile.html?id=' +
+          encodeURIComponent(b.dataset.user);
+      };
+    });
+
+    observePostViews(f);
+
+  } catch (e) {
+    if ($('#feed')) {
+      $('#feed').innerHTML =
+        `<div class="empty">${esc(e.message)}</div>`;
+    }
+  }
+}
+
 
       // Faqat layk sonini yangilash
       const updated = await api('/api/posts/' + encodeURIComponent(postId));
@@ -1136,8 +1185,6 @@ function openCommentsModal(post) {
   modal.id = 'commentsModal';
   modal.className = 'rv-comments-modal';
 
-  const comments = Array.isArray(post.comments) ? post.comments : [];
-
   modal.innerHTML = `
     <div class="rv-comments-backdrop"></div>
 
@@ -1147,38 +1194,12 @@ function openCommentsModal(post) {
         <button class="rv-comments-close">×</button>
       </header>
 
-      <div class="rv-comments-list">
-        ${
-          comments.length
-            ? comments.map(comment => `
-                <div class="rv-comment">
-                  <img
-                    src="${esc(img(comment.avatar))}"
-                    alt=""
-                  >
-
-                  <div class="rv-comment-content">
-                    <div class="rv-comment-user">
-                      <b>${esc(comment.displayName || comment.username || 'user')}</b>
-                      <small>@${esc(comment.username || 'user')}</small>
-                    </div>
-
-                    <p>${esc(comment.text || '')}</p>
-                  </div>
-                </div>
-              `).join('')
-            : '<div class="rv-comments-empty">Hozircha izohlar yo‘q. Birinchi izohni yozing!</div>'
-        }
-      </div>
+      <div class="rv-comments-list"></div>
 
       <form class="rv-comment-form">
         <img src="${esc(img(me?.avatar))}" alt="">
-        <input
-          type="text"
-          maxlength="500"
-          placeholder="Izoh yozing..."
-          required
-        >
+        <input type="text" maxlength="500"
+          placeholder="Izoh yozing..." required>
         <button type="submit">Yuborish</button>
       </form>
     </section>
@@ -1192,17 +1213,36 @@ function openCommentsModal(post) {
   modal.querySelector('.rv-comments-backdrop').onclick = close;
 
   const list = modal.querySelector('.rv-comments-list');
-  list.scrollTop = list.scrollHeight;
-
   const form = modal.querySelector('.rv-comment-form');
   const input = form.querySelector('input');
   const submit = form.querySelector('button');
+
+  function renderComments(comments) {
+    list.innerHTML = comments.length
+      ? comments.map(comment => `
+          <div class="rv-comment">
+            <img src="${esc(img(comment.avatar))}" alt="">
+            <div class="rv-comment-content">
+              <div class="rv-comment-user">
+                <b>${esc(comment.displayName || comment.username || 'user')}</b>
+                <small>@${esc(comment.username || 'user')}</small>
+              </div>
+              <p>${esc(comment.text || '')}</p>
+            </div>
+          </div>
+        `).join('')
+      : '<div class="rv-comments-empty">Hozircha izohlar yo‘q. Birinchi izohni yozing!</div>';
+
+    list.scrollTop = list.scrollHeight;
+  }
+
+  renderComments(Array.isArray(post.comments) ? post.comments : []);
 
   form.onsubmit = async e => {
     e.preventDefault();
 
     const text = input.value.trim();
-    if (!text) return;
+    if (!text || submit.disabled) return;
 
     submit.disabled = true;
     submit.textContent = '...';
@@ -1217,39 +1257,65 @@ function openCommentsModal(post) {
         '/api/posts/' + encodeURIComponent(post.id)
       );
 
-      openCommentsModal(updated);
+      post = updated;
+
+      const comments = Array.isArray(updated.comments)
+        ? updated.comments
+        : [];
+
+      renderComments(comments);
+
+      const cached = feedCache.find(p =>
+        String(p.id) === String(updated.id)
+      );
+
+      if (cached) cached.comments = comments;
+
+      document.querySelectorAll('[data-comment]').forEach(btn => {
+        if (btn.dataset.comment === String(updated.id)) {
+          btn.textContent = 'Comment · ' + comments.length;
+        }
+      });
+
+      document.querySelectorAll('[data-reel-comment]').forEach(btn => {
+        if (btn.dataset.reelComment === String(updated.id)) {
+          const count = btn.querySelector('small');
+          if (count) count.textContent = comments.length;
+        }
+      });
+
+      input.value = '';
+      input.focus();
 
     } catch (err) {
       alert(err.message);
     } finally {
       submit.disabled = false;
+      submit.textContent = 'Yuborish';
     }
   };
 
   input.focus();
 }
 
+
 async function repostPost(id, button) {
-  if (!id) return;
+  if (!id || !button || button.disabled) return;
 
   button.disabled = true;
 
   try {
-    const result = await api('/api/posts/' + encodeURIComponent(id) + '/repost', {
-      method: 'POST'
-    });
+    const result = await api(
+      '/api/posts/' + encodeURIComponent(id) + '/repost',
+      { method: 'POST' }
+    );
 
-    const message = result.reposted === false
-      ? 'Repost bekor qilindi.'
-      : 'Post repost qilindi!';
+    const cancelled = result.reposted === false;
 
-    alert(message);
-
-    if ($('#reelsFeed')) {
-      await loadReels();
-    } else {
-      await loadFeed();
-    }
+    button.classList.toggle('reposted', !cancelled);
+    button.innerHTML = cancelled
+      ? '↻ Repost'
+      : '✓ Reposted';
 
   } catch (e) {
     alert(e.message);
@@ -1716,53 +1782,63 @@ function setupReelVideos(box) {
 
 // REELS BUTTONS
 
-function setupReelButtons(box) {
 
+function setupReelButtons(box) {
   box.querySelectorAll('[data-reel-user]').forEach(btn => {
     btn.onclick = () => {
-      location.href =
-        '/profile.html?id=' +
+      location.href = '/profile.html?id=' +
         encodeURIComponent(btn.dataset.reelUser);
     };
   });
+
   box.querySelectorAll('[data-reel-repost]').forEach(btn => {
-  btn.onclick = () => {
-    repostPost(btn.dataset.reelRepost, btn);
-  };
-});
-
- box.querySelectorAll('[data-reel-like]').forEach(btn => {
-  btn.onclick = async () => {
-    const id = btn.dataset.reelLike;
-
-    btn.disabled = true;
-
-    try {
-      await api('/api/posts/' + id + '/like', {
-        method: 'POST'
-      });
-
-      await loadReels();
-
-    } catch (e) {
-      alert(e.message);
-    } finally {
-      btn.disabled = false;
-    }
-  };
-});
-  box.querySelectorAll('[data-reel-comment]').forEach(btn => {
     btn.onclick = () => {
-      commentPost(btn.dataset.reelComment);
+      repostPost(btn.dataset.reelRepost, btn);
     };
+  });
+
+  box.querySelectorAll('[data-reel-like]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = btn.dataset.reelLike;
+      if (btn.disabled) return;
+
+      btn.disabled = true;
+
+      try {
+        await api('/api/posts/' + encodeURIComponent(id) + '/like', {
+          method: 'POST'
+        });
+
+        const updated = await api('/api/posts/' + encodeURIComponent(id));
+        const likes = updated.likes || [];
+
+        const count = btn.querySelector('small');
+        if (count) count.textContent = likes.length;
+
+        const liked = likes.some(x =>
+          String(x) === String(me.id) ||
+          String(x?.userId) === String(me.id)
+        );
+
+        btn.classList.toggle('liked', liked);
+
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+  });
+
+  box.querySelectorAll('[data-reel-comment]').forEach(btn => {
+    btn.onclick = () => commentPost(btn.dataset.reelComment);
   });
 
   box.querySelectorAll('[data-reel-share]').forEach(btn => {
-    btn.onclick = () => {
-      sharePost(btn.dataset.reelShare);
-    };
+    btn.onclick = () => sharePost(btn.dataset.reelShare);
   });
 }
+
 
 // SEARCH
 
