@@ -1519,7 +1519,19 @@ async function loadReels() {
   `;
 
   try {
-    const list = await api('/api/reels');
+  const data = await api('/api/reels');
+
+if (!Array.isArray(data)) {
+  throw Error('Reels ma’lumotlari noto‘g‘ri');
+}
+
+// Reels'larni random aralashtirish
+const list = [...data];
+
+for (let i = list.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [list[i], list[j]] = [list[j], list[i]];
+}
 
     if (!Array.isArray(list)) {
       throw Error('Reels ma’lumotlari noto‘g‘ri');
