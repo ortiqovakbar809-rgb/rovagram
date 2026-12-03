@@ -161,36 +161,38 @@ function showAuth(selectedMode = 'login') {
     const f = new FormData(e.target);
     $('#authError').textContent = '';
 
-    try {
-      const r = await fetch('/api/' + mode, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-      let deviceId = localStorage.getItem('rovagramDeviceId');
+try {
+  let deviceId = localStorage.getItem('rovagramDeviceId');
 
-if (!deviceId) {
-  deviceId = crypto.randomUUID();
-  localStorage.setItem('rovagramDeviceId', deviceId);
+  if (!deviceId) {
+    deviceId = crypto.randomUUID();
+    localStorage.setItem('rovagramDeviceId', deviceId);
+  }
+
+  const r = await fetch('/api/' + mode, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      username: form.get('username'),
+      password: form.get('password'),
+      deviceId: deviceId
+    })
+  });
+
+  const d = await r.json();
+
+  if (!r.ok) {
+    throw Error(d.error || 'Xatolik');
+  }
+
+  localStorage.setItem('vyroToken', d.token);
+  location.href = '/';
+
+} catch (x) {
+  $('#authError').textContent = x.message;
 }
-
-body: JSON.stringify({
-  username: form.get('username'),
-  password: form.get('password'),
-  deviceId
-})
-
-      const d = await r.json();
-
-      if (!r.ok) throw Error(d.error || 'Xatolik');
-
-      localStorage.setItem('vyroToken', d.token);
-      location.href = '/';
-
-    } catch (x) {
-      $('#authError').textContent = x.message;
-    }
-  };
-}
-
 // NAVIGATION
 
 function showApp() {
