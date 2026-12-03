@@ -2568,15 +2568,20 @@ const submit = modal.querySelector('#rvAddAccountForm button[type="submit"]');
    if (authMode === 'register' && accounts.length >= limit) {
   throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
 }
+     let deviceId = localStorage.getItem('rovagramDeviceId');
 
+if (!deviceId) {
+  deviceId = crypto.randomUUID();
+  localStorage.setItem('rovagramDeviceId', deviceId);
+}
       const response = await fetch('/api/' + authMode, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          username: form.get('username'),
-          password: form.get('password')
-        })
-      });
+    body: JSON.stringify({
+  username: form.get('username'),
+  password: form.get('password'),
+  deviceId: deviceId
+})
 
       const data = await response.json();
 
