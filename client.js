@@ -2563,58 +2563,56 @@ const submit = modal.querySelector('#rvAddAccountForm button[type="submit"]');
     submit.textContent = 'Tekshirilmoqda...';
     error.textContent = '';
 
-    try {
-      const accounts = rvGetAccounts();
-      const limit = me?.verified ? 10 : 3;
+   try {
+  let deviceId = localStorage.getItem('rovagramDeviceId');
 
-   if (authMode === 'register' && accounts.length >= limit) {
-  throw Error(`Maksimal limit: ${limit} ta akkaunt.`);
-}
-     let deviceId = localStorage.getItem('rovagramDeviceId');
-
-if (!deviceId) {
-  deviceId = crypto.randomUUID();
-  localStorage.setItem('rovagramDeviceId', deviceId);
-}
-      const response = await fetch('/api/' + authMode, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-  username: form.get('username'),
-  password: form.get('password'),
-  deviceId: deviceId
-})
-
-   const data = await response.json();
-
-if (!response.ok) {
-  throw Error(data.error || 'Xatolik yuz berdi');
-}
-
-if (!data.token) {
-  throw Error('Server token qaytarmadi.');
-}
-
-const userResponse = await fetch('/api/me', {
-  headers: {
-    Authorization: 'Bearer ' + data.token
+  if (!deviceId) {
+    deviceId = crypto.randomUUID();
+    localStorage.setItem('rovagramDeviceId', deviceId);
   }
-});
 
-const user = await userResponse.json();
+  const response = await fetch('/api/' + authMode, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      username: form.get('username'),
+      password: form.get('password'),
+      deviceId: deviceId
+    })
+  });
 
-if (!userResponse.ok || !user.id) {
-  throw Error('Akkaunt ma’lumotlarini olishda xatolik.');
-}
+  const data = await response.json();
 
-if (accounts.some(a => String(a.id) === String(user.id))) {
-  throw Error('Bu akkaunt allaqachon qo‘shilgan.');
-}
+  if (!response.ok) {
+    throw Error(data.error || 'Xatolik yuz berdi');
+  }
 
-rvRememberAccount(user, data.token);
-localStorage.setItem('vyroToken', data.token);
+  if (!data.token) {
+    throw Error('Server token qaytarmadi.');
+  }
 
-location.reload();
+  const userResponse = await fetch('/api/me', {
+    headers: {
+      Authorization: 'Bearer ' + data.token
+    }
+  });
+
+  const user = await userResponse.json();
+
+  if (!userResponse.ok || !user.id) {
+    throw Error('Akkaunt ma’lumotlarini olishda xatolik.');
+  }
+
+  if (accounts.some(a => String(a.id) === String(user.id))) {
+    throw Error('Bu akkaunt allaqachon qo‘shilgan.');
+  }
+
+  rvRememberAccount(user, data.token);
+  localStorage.setItem('vyroToken', data.token);
+
+  location.reload();
 
 } catch (err) {
   error.textContent = err.message;
