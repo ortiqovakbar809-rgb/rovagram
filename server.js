@@ -21,6 +21,8 @@ fs.mkdirSync(UP, { recursive: true });
 const dbFile = path.join(DATA, 'db.json');
 
 const defaults = {
+  reposts: [],
+deviceAccounts: {},
   users: [],
   messages: [],
   posts: [],
@@ -51,6 +53,8 @@ try {
 }
 
 db.users ||= [];
+db.reposts ||= [];
+db.deviceAccounts ||= {};
 db.messages ||= [];
 db.posts ||= [];
 db.global ||= [];
@@ -179,6 +183,41 @@ function auth(req, res, next) {
 
   next();
 }
+function getDeviceId(req) {
+  return String(
+    req.get('X-Device-ID') ||
+    req.body?.deviceId ||
+    ''
+  ).trim().slice(0, 100);
+}
+
+function checkDeviceAccount(req, res, user) {
+  const deviceId = getDeviceId(req);
+
+  if (!deviceId) {
+    res.status(400).json({ error: 'Qurilma ID topilmadi.' });
+    return false;
+  }
+
+  db.deviceAccounts ||= {};
+  const accounts = db.deviceAccounts[deviceId] ||= [];
+
+  if (!accounts.includes(user.id)) {
+    const limit = user.verified ? 10 : 3;
+
+    if (accounts.length >= limit) {
+      res.status(403).json({
+        error: `Maksimal ${limit} ta akkauntga ruxsat berilgan.`
+      });
+      return false;
+    }
+
+    accounts.push(user.id);
+    save();
+  }
+
+  return true;
+}
 
 function adminAuth(req, res, next) {
   const token = String(req.headers.authorization || '')
@@ -291,6 +330,7 @@ app.post('/api/register', (req, res) => {
     following: [],
     createdAt: Date.now()
   };
+  if (!checkDeviceAccount(req, res, user)) return;
 
   db.users.push(user);
 
@@ -346,7 +386,8 @@ app.get('/api/users', auth, (req, res) => {
 
 app.get('/api/profile/:id', auth, (req, res) => {
   const user = db.users.find(u =>
-    u.id === req.params.id || u.username === req.params.id
+    u.id === req.params.id ||
+    u.username === req.params.id
   );
 
   if (!user) {
@@ -355,18 +396,40 @@ app.get('/api/profile/:id', auth, (req, res) => {
 
   const own = user.id === req.user.id;
   const isFollower = (user.followers || []).includes(req.user.id);
-  const isPrivate = !!user.privateAccount;
-
-  const canView = own || !isPrivate || isFollower;
+  const canView = own || !user.privateAccount || isFollower;
 
   const posts = canView
-    ? db.posts.filter(p => p.userId === user.id).map(postWithUser)
+    ? db.posts
+        .filter(p => p.userId === user.id)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(postWithUser)
+    : [];
+
+  db.reposts ||= [];
+
+  const reposts = canView
+    ? db.reposts
+        .filter(r => r.userId === user.id)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(r => {
+          const post = db.posts.find(p => p.id === r.postId);
+          if (!post || !canViewPost(req.user.id, post)) return null;
+
+          return {
+            ...postWithUser(post),
+            repostId: r.id,
+            repostedAt: r.createdAt,
+            repostedBy: pub(user)
+          };
+        })
+        .filter(Boolean)
     : [];
 
   res.json({
     ...pub(user),
     online: isOnline(user.id),
     posts,
+    reposts,
     canView,
     followRequested: (user.followRequests || []).includes(req.user.id)
   });
@@ -540,6 +603,60 @@ app.post('/api/posts/:id/comments', auth, (req, res) => {
 
   save();
   res.json(comment);
+});
+// REPOST API
+
+app.post('/api/posts/:id/repost', auth, (req, res) => {
+  const post = db.posts.find(p => p.id === req.params.id);
+
+  if (!post) {
+    return res.status(404).json({ error: 'Post topilmadi.' });
+  }
+
+  if (!canViewPost(req.user.id, post)) {
+    return res.status(403).json({ error: 'Bu post yopiq.' });
+  }
+
+  db.reposts ||= [];
+
+  const existing = db.reposts.find(r =>
+    r.userId === req.user.id &&
+    r.postId === post.id
+  );
+
+  if (existing) {
+    db.reposts = db.reposts.filter(r => r.id !== existing.id);
+    save();
+
+    return res.json({
+      reposted: false,
+      repostCount: db.reposts.filter(r => r.postId === post.id).length
+    });
+  }
+
+  const repost = {
+    id: uid(),
+    userId: req.user.id,
+    postId: post.id,
+    createdAt: Date.now()
+  };
+
+  db.reposts.push(repost);
+
+  notify(
+    post.userId,
+    req.user.id,
+    'repost',
+    '@' + req.user.username + ' postingizni repost qildi.',
+    { postId: post.id }
+  );
+
+  save();
+
+  res.json({
+    reposted: true,
+    repostCount: db.reposts.filter(r => r.postId === post.id).length
+  });
 });
 
 // PRIVATE ACCOUNT SETTINGS
