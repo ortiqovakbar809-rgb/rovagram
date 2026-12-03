@@ -953,6 +953,9 @@ async function loadFeed() {
     f.querySelectorAll('[data-share]').forEach(b => {
       b.onclick = () => sharePost(b.dataset.share);
     });
+    f.querySelectorAll('[data-repost]').forEach(b => {
+  b.onclick = () => repostPost(b.dataset.repost, b);
+});
 
     f.querySelectorAll('[data-user]').forEach(b => {
       b.onclick = () => {
@@ -976,71 +979,33 @@ function postHTML(p) {
   const url = esc(p.url || '');
 
   const media = p.type === 'video'
-    ? `<video class="feed-media"
-        src="${url}"
-        controls
-        playsinline
-        preload="metadata"></video>`
-    : `<img class="feed-media"
-        src="${url}"
-        loading="lazy"
-        alt="Post rasmi">`;
+    ? `<video class="feed-media" src="${url}" controls playsinline preload="metadata"></video>`
+    : `<img class="feed-media" src="${url}" loading="lazy" alt="Post rasmi">`;
 
   const userId = esc(p.user?.id || '');
   const avatar = esc(img(p.user?.avatar));
   const username = esc(p.user?.username || 'user');
-  const displayName = esc(
-    p.user?.displayName || p.user?.username || 'user'
-  );
+  const displayName = esc(p.user?.displayName || p.user?.username || 'user');
 
   return `
     <article class="feed-card panel" data-view-post="${esc(p.id)}">
 
-      <button
-        type="button"
-        class="feed-author"
-        data-user="${userId}"
-        style="
-          display:flex;
-          align-items:center;
-          gap:10px;
-          width:100%;
-          padding:12px;
-          border:0;
-          background:transparent;
-          color:inherit;
-          text-align:left;
-          cursor:pointer;
-        ">
+      <button type="button" class="feed-author" data-user="${userId}"
+        style="display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer">
 
-        <img
-          src="${avatar}"
-          alt="${username}"
-          style="
-            width:38px !important;
-            height:38px !important;
-            min-width:38px;
-            max-width:38px;
-            border-radius:50%;
-            object-fit:cover;
-            flex-shrink:0;
-          ">
+        <img src="${avatar}" alt="${username}"
+          style="width:38px!important;height:38px!important;min-width:38px;max-width:38px;border-radius:50%;object-fit:cover;flex-shrink:0">
 
         <span style="display:flex;flex-direction:column">
           <b>${displayName}</b>
           <small>@${username}</small>
         </span>
-
       </button>
 
-      <div class="feed-media-wrap">
-        ${media}
-      </div>
-
+      <div class="feed-media-wrap">${media}</div>
       <p class="caption">${esc(p.caption || '')}</p>
 
       <div class="feed-actions">
-
         <button class="small-btn" data-like="${esc(p.id)}">
           ♥ ${p.likes?.length || 0}
         </button>
@@ -1053,10 +1018,11 @@ function postHTML(p) {
           ↗ Uzatish
         </button>
 
-        <span class="post-views">
-          👁 ${p.viewsCount || 0}
-        </span>
+        <button class="small-btn" data-repost="${esc(p.id)}">
+          ↻ Repost
+        </button>
 
+        <span class="post-views">👁 ${p.viewsCount || 0}</span>
       </div>
     </article>
   `;
@@ -1133,6 +1099,34 @@ async function commentPost(id) {
     }
   } catch (e) {
     alert(e.message);
+  }
+}
+async function repostPost(id, button) {
+  if (!id) return;
+
+  button.disabled = true;
+
+  try {
+    const result = await api('/api/posts/' + encodeURIComponent(id) + '/repost', {
+      method: 'POST'
+    });
+
+    const message = result.reposted === false
+      ? 'Repost bekor qilindi.'
+      : 'Post repost qilindi!';
+
+    alert(message);
+
+    if ($('#reelsFeed')) {
+      await loadReels();
+    } else {
+      await loadFeed();
+    }
+
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -1466,6 +1460,12 @@ async function loadReels() {
               <span class="reel-action-icon">↗</span>
               <small>Ulashish</small>
             </button>
+            <button class="reel-action"
+  data-reel-repost="${id}">
+
+  <span class="reel-action-icon">↻</span>
+  <small>Repost</small>
+</button>
 
           </div>
 
@@ -1597,6 +1597,11 @@ function setupReelButtons(box) {
         encodeURIComponent(btn.dataset.reelUser);
     };
   });
+  box.querySelectorAll('[data-reel-repost]').forEach(btn => {
+  btn.onclick = () => {
+    repostPost(btn.dataset.reelRepost, btn);
+  };
+});
 
   box.querySelectorAll('[data-reel-like]').forEach(btn => {
     btn.onclick = async () => {
