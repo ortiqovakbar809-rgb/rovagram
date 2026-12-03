@@ -150,7 +150,7 @@ function showAuth(selectedMode = 'login') {
       mode = b.dataset.tab;
 
       document.querySelectorAll('[data-tab]').forEach(x => {
-        x.classList.toggle('active', x === b);
+        x.classList.toggle('active', x.dataset.tab === mode);
       });
     };
   });
@@ -159,39 +159,48 @@ function showAuth(selectedMode = 'login') {
     e.preventDefault();
 
     const f = new FormData(e.target);
-    $('#authError').textContent = '';
+    const errorBox = $('#authError');
 
-try {
-  let deviceId = localStorage.getItem('rovagramDeviceId');
+    errorBox.textContent = '';
 
-  if (!deviceId) {
-    deviceId = crypto.randomUUID();
-    localStorage.setItem('rovagramDeviceId', deviceId);
-  }
+    try {
+      let deviceId = localStorage.getItem('rovagramDeviceId');
 
-  const r = await fetch('/api/' + mode, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      username: form.get('username'),
-      password: form.get('password'),
-      deviceId: deviceId
-    })
-  });
+      if (!deviceId) {
+        deviceId = crypto.randomUUID();
+        localStorage.setItem('rovagramDeviceId', deviceId);
+      }
 
-  const d = await r.json();
+      const response = await fetch('/api/' + mode, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          username: f.get('username'),
+          password: f.get('password'),
+          deviceId: deviceId
+        })
+      });
 
-  if (!r.ok) {
-    throw Error(d.error || 'Xatolik');
-  }
+      const data = await response.json();
 
-  localStorage.setItem('vyroToken', d.token);
-  location.href = '/';
+      if (!response.ok) {
+        throw Error(data.error || 'Xatolik yuz berdi');
+      }
 
-} catch (x) {
-  $('#authError').textContent = x.message;
+      if (!data.token) {
+        throw Error('Server token yubormadi.');
+      }
+
+      localStorage.setItem('vyroToken', data.token);
+
+      location.href = '/';
+
+    } catch (error) {
+      errorBox.textContent = error.message;
+    }
+  };
 }
 // NAVIGATION
 
