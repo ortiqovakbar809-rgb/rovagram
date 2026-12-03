@@ -2585,44 +2585,43 @@ if (!deviceId) {
   deviceId: deviceId
 })
 
-      const data = await response.json();
+   const data = await response.json();
 
-      if (!response.ok) {
-        throw Error(data.error || 'Xatolik yuz berdi');
-      }
+if (!response.ok) {
+  throw Error(data.error || 'Xatolik yuz berdi');
+}
 
-      if (!data.token) {
-        throw Error('Server token qaytarmadi.');
-      }
+if (!data.token) {
+  throw Error('Server token qaytarmadi.');
+}
 
-      const userResponse = await fetch('/api/me', {
-        headers: {
-          Authorization: 'Bearer ' + data.token
-        }
-      });
+const userResponse = await fetch('/api/me', {
+  headers: {
+    Authorization: 'Bearer ' + data.token
+  }
+});
 
-      const user = await userResponse.json();
+const user = await userResponse.json();
 
-      if (!userResponse.ok || !user.id) {
-        throw Error('Akkaunt ma’lumotlarini olishda xatolik.');
-      }
+if (!userResponse.ok || !user.id) {
+  throw Error('Akkaunt ma’lumotlarini olishda xatolik.');
+}
 
-      if (accounts.some(a => String(a.id) === String(user.id))) {
-        throw Error('Bu akkaunt allaqachon qo‘shilgan.');
-      }
+if (accounts.some(a => String(a.id) === String(user.id))) {
+  throw Error('Bu akkaunt allaqachon qo‘shilgan.');
+}
 
-      rvRememberAccount(user, data.token);
+rvRememberAccount(user, data.token);
+localStorage.setItem('vyroToken', data.token);
 
-      localStorage.setItem('vyroToken', data.token);
+location.reload();
 
-      location.reload();
-
-    } catch (err) {
-      error.textContent = err.message;
-      submit.disabled = false;
-      setMode(authMode);
-    }
-  };
+} catch (err) {
+  error.textContent = err.message;
+  submit.disabled = false;
+  setMode(authMode);
+}
+};
 }
 
 /* ACCOUNT SWITCHER STYLES */
