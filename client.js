@@ -1082,25 +1082,117 @@ async function countPostView(card) {
 
 // COMMENT
 
+
 async function commentPost(id) {
-  const text = prompt('Izoh:');
-  if (!text?.trim()) return;
-
   try {
-    await api('/api/posts/' + id + '/comments', {
-      method:'POST',
-      body:JSON.stringify({text})
-    });
+    const post = await api('/api/posts/' + encodeURIComponent(id));
 
-    if ($('#reelsFeed')) {
-      loadReels();
-    } else {
-      loadFeed();
-    }
+    openCommentsModal(post);
   } catch (e) {
     alert(e.message);
   }
 }
+
+function openCommentsModal(post) {
+  document.querySelector('#commentsModal')?.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'commentsModal';
+  modal.className = 'rv-comments-modal';
+
+  const comments = Array.isArray(post.comments) ? post.comments : [];
+
+  modal.innerHTML = `
+    <div class="rv-comments-backdrop"></div>
+
+    <section class="rv-comments-box">
+      <header class="rv-comments-header">
+        <h3>Izohlar</h3>
+        <button class="rv-comments-close">×</button>
+      </header>
+
+      <div class="rv-comments-list">
+        ${
+          comments.length
+            ? comments.map(comment => `
+                <div class="rv-comment">
+                  <img
+                    src="${esc(img(comment.avatar))}"
+                    alt=""
+                  >
+
+                  <div class="rv-comment-content">
+                    <div class="rv-comment-user">
+                      <b>${esc(comment.displayName || comment.username || 'user')}</b>
+                      <small>@${esc(comment.username || 'user')}</small>
+                    </div>
+
+                    <p>${esc(comment.text || '')}</p>
+                  </div>
+                </div>
+              `).join('')
+            : '<div class="rv-comments-empty">Hozircha izohlar yo‘q. Birinchi izohni yozing!</div>'
+        }
+      </div>
+
+      <form class="rv-comment-form">
+        <img src="${esc(img(me?.avatar))}" alt="">
+        <input
+          type="text"
+          maxlength="500"
+          placeholder="Izoh yozing..."
+          required
+        >
+        <button type="submit">Yuborish</button>
+      </form>
+    </section>
+  `;
+
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+
+  modal.querySelector('.rv-comments-close').onclick = close;
+  modal.querySelector('.rv-comments-backdrop').onclick = close;
+
+  const list = modal.querySelector('.rv-comments-list');
+  list.scrollTop = list.scrollHeight;
+
+  const form = modal.querySelector('.rv-comment-form');
+  const input = form.querySelector('input');
+  const submit = form.querySelector('button');
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+
+    const text = input.value.trim();
+    if (!text) return;
+
+    submit.disabled = true;
+    submit.textContent = '...';
+
+    try {
+      await api('/api/posts/' + encodeURIComponent(post.id) + '/comments', {
+        method: 'POST',
+        body: JSON.stringify({ text })
+      });
+
+      const updated = await api(
+        '/api/posts/' + encodeURIComponent(post.id)
+      );
+
+      openCommentsModal(updated);
+
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      submit.disabled = false;
+    }
+  };
+
+  input.focus();
+}
+
 async function repostPost(id, button) {
   if (!id) return;
 
