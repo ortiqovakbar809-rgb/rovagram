@@ -301,6 +301,7 @@ function getCallForUser(userId) {
   return callId ? activeCalls.get(callId) : null;
 }
 
+
 // AUTH
 
 app.post('/api/register', (req, res) => {
@@ -308,15 +309,23 @@ app.post('/api/register', (req, res) => {
   const password = String(req.body.password || '');
 
   if (!/^[A-Za-z0-9_.]{3,20}$/.test(username)) {
-    return res.status(400).json({ error: 'Nickname 3–20 belgi bo‘lishi kerak.' });
+    return res.status(400).json({
+      error: 'Nickname 3–20 belgi bo‘lishi kerak.'
+    });
   }
 
   if (password.length < 6) {
-    return res.status(400).json({ error: 'Parol kamida 6 ta belgidan iborat bo‘lsin.' });
+    return res.status(400).json({
+      error: 'Parol kamida 6 ta belgidan iborat bo‘lsin.'
+    });
   }
 
-  if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
-    return res.status(400).json({ error: 'Bu nickname band.' });
+  if (db.users.some(u =>
+    u.username.toLowerCase() === username.toLowerCase()
+  )) {
+    return res.status(400).json({
+      error: 'Bu nickname band.'
+    });
   }
 
   const user = {
@@ -330,42 +339,58 @@ app.post('/api/register', (req, res) => {
     following: [],
     createdAt: Date.now()
   };
+
   if (!checkDeviceAccount(req, res, user)) return;
 
   db.users.push(user);
 
   const token = uid();
   sessions.set(token, user.id);
+
   save();
 
-  res.json({ token, user: pub(user) });
+  res.json({
+    token,
+    user: pub(user)
+  });
 });
 
 app.post('/api/login', (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
 
-  const user = db.users.find(
-    u => u.username.toLowerCase() === username.toLowerCase()
+  const user = db.users.find(u =>
+    u.username.toLowerCase() === username.toLowerCase()
   );
 
   if (!user || user.password !== hash(password)) {
-    return res.status(401).json({ error: 'Nickname yoki parol noto‘g‘ri.' });
+    return res.status(401).json({
+      error: 'Nickname yoki parol noto‘g‘ri.'
+    });
   }
 
   if (user.banned) {
-    return res.status(403).json({ error: 'Hisobingiz bloklangan.' });
+    return res.status(403).json({
+      error: 'Hisobingiz bloklangan.'
+    });
   }
+
+  // Qurilma limitini login paytida ham tekshirish
+  if (!checkDeviceAccount(req, res, user)) return;
 
   const token = uid();
   sessions.set(token, user.id);
 
-  res.json({ token, user: pub(user) });
+  res.json({
+    token,
+    user: pub(user)
+  });
 });
 
 app.get('/api/me', auth, (req, res) => {
   res.json(pub(req.user));
 });
+
 
 // USERS
 
