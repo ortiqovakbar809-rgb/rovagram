@@ -1469,6 +1469,7 @@ function createPost() {
 // REELS — INSTAGRAM STYLE
 
 let reelsObserver = null;
+let reelsSoundOn = false;
 
 async function reels() {
   title('Reels');
@@ -1543,17 +1544,16 @@ async function loadReels() {
       return `
         <article class="reel-card" data-reel-card>
 
-          <video
-            class="reel-video"
-            src="${videoUrl}"
-            playsinline
-            webkit-playsinline
-            loop
-            muted
-            preload="${index === 0 ? 'auto' : 'metadata'}"
-            data-reel-video>
-          </video>
-
+        <video
+  class="reel-video"
+  src="${videoUrl}"
+  playsinline
+  webkit-playsinline
+  loop
+  ${reelsSoundOn ? '' : 'muted'}
+  preload="${index === 0 ? 'auto' : 'metadata'}"
+  data-reel-video>
+</video>
           <div class="reel-tap-layer" data-reel-toggle></div>
 
           <div class="reel-top-gradient"></div>
@@ -1667,7 +1667,7 @@ function setupReelVideos(box) {
 
     if (!video) return;
 
-    video.muted = true;
+    video.muted = !reelsSoundOn;
 
     const updatePlayIcon = () => {
       playIcon.classList.toggle('visible', video.paused);
@@ -1684,15 +1684,26 @@ function setupReelVideos(box) {
       updatePlayIcon();
     };
 
-    sound.onclick = e => {
-      e.stopPropagation();
+sound.onclick = e => {
+  e.stopPropagation();
 
-      video.muted = !video.muted;
+  reelsSoundOn = !reelsSoundOn;
 
-      sound.innerHTML = video.muted
-        ? '<span>🔇</span>'
-        : '<span>🔊</span>';
-    };
+  cards.forEach(reelCard => {
+    const reelVideo = reelCard.querySelector('video');
+    const reelSound = reelCard.querySelector('[data-reel-sound]');
+
+    if (!reelVideo) return;
+
+    reelVideo.muted = !reelsSoundOn;
+
+    if (reelSound) {
+      reelSound.innerHTML = reelsSoundOn
+        ? '<span>🔊</span>'
+        : '<span>🔇</span>';
+    }
+  });
+};
 
     video.addEventListener('play', updatePlayIcon);
     video.addEventListener('pause', updatePlayIcon);
