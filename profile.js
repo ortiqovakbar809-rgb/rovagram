@@ -69,6 +69,8 @@ async function renderProfile() {
   profile = await api('/api/profile/' + encodeURIComponent(id || me.id));
 
   profile.posts = Array.isArray(profile.posts) ? profile.posts : [];
+  profile.reposts = Array.isArray(profile.reposts) ? profile.reposts : [];
+let activeProfileTab = 'posts';
   profile.followers = Array.isArray(profile.followers) ? profile.followers : [];
   profile.following = Array.isArray(profile.following) ? profile.following : [];
 
@@ -288,16 +290,19 @@ async function renderProfile() {
           </section>
         ` : ''}
 
-        <div class="profile-post-heading">
-          <span>▦</span>
-          <b>POSTLAR</b>
-        </div>
+     <div class="profile-tabs">
+  <button class="profile-tab active" data-profile-tab="posts">
+    ▦ POSTLAR
+    <span>${profile.posts.length}</span>
+  </button>
 
-        <div class="modern-post-grid" id="postGrid">
-          ${profile.posts.map(postTile).join('') ||
-            '<div class="profile-empty">Hozircha postlar mavjud emas</div>'}
-        </div>
+  <button class="profile-tab" data-profile-tab="reposts">
+    ↻ REPOSTS
+    <span>${profile.reposts.length}</span>
+  </button>
+</div>
 
+<div class="modern-post-grid" id="postGrid"></div>
       </div>
     </section>
 
@@ -763,6 +768,84 @@ function addProfileModalStyles() {
         font-size: 19px;
       }
     }
+    .profile-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 35px;
+  border-top: 1px solid rgba(150,150,180,.16);
+  margin-top: 28px;
+}
+
+.profile-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 17px 5px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: .55;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.profile-tab.active {
+  opacity: 1;
+}
+
+.profile-tab.active::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #38bdf8;
+  border-radius: 5px;
+}
+
+.profile-tab span {
+  font-size: 11px;
+  opacity: .7;
+}
+
+.profile-tile-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.repost-attribution {
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #38bdf8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-repost-button {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid rgba(150,150,180,.15);
+  background: rgba(56,189,248,.08);
+  color: #38bdf8;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-repost-button:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+
+.profile-tile-wrap .modern-post-tile {
+  width: 100%;
+}
   `;
 
   document.head.appendChild(style);
@@ -770,21 +853,91 @@ function addProfileModalStyles() {
 
 // POST KARTASI
 
-function postTile(p) {
+function postTile(p, isRepost = false) {
   const media = p.type === 'video'
     ? `<video src="${esc(p.url)}#t=0.1" muted playsinline></video>
        <span class="video-indicator">▶</span>`
     : `<img src="${esc(p.url)}" loading="lazy" alt="">`;
 
+  const repostInfo = isRepost
+    ? `<div class="repost-attribution">
+         ↻ ${esc(p.repostedBy?.displayName || p.repostedBy?.username || profile.displayName || profile.username)} repost qildi
+       </div>`
+    : '';
+
   return `
-    <button class="modern-post-tile" data-post="${esc(p.id)}">
-      ${media}
-      <span class="post-tile-overlay">
-        ♥ ${(p.likes || []).length}
-        　▢ ${(p.comments || []).length}
-      </span>
-    </button>
+    <div class="profile-tile-wrap">
+      ${repostInfo}
+
+      <button class="modern-post-tile" data-post="${esc(p.id)}">
+        ${media}
+        <span class="post-tile-overlay">
+          ♥ ${(p.likes || []).length}
+          　▢ ${(p.comments || []).length}
+        </span>
+      </button>
+
+      <button class="profile-repost-button"
+              data-profile-repost="${esc(p.id)}">
+        ↻ Repost
+      </button>
+    </div>
   `;
+}
+function renderProfileGrid(tab = 'posts') {
+  activeProfileTab = tab;
+
+  const grid = $('#postGrid');
+  if (!grid) return;
+
+  const isRepost = tab === 'reposts';
+  const items = isRepost ? profile.reposts : profile.posts;
+
+  document.querySelectorAll('[data-profile-tab]').forEach(button => {
+    button.classList.toggle(
+      'active',
+      button.dataset.profileTab === tab
+    );
+  });
+
+  grid.innerHTML = items.length
+    ? items.map(p => postTile(p, isRepost)).join('')
+    : `<div class="profile-empty">
+         ${isRepost
+           ? 'Hozircha repostlar mavjud emas'
+           : 'Hozircha postlar mavjud emas'}
+       </div>`;
+
+  grid.querySelectorAll('[data-post]').forEach(button => {
+    button.onclick = () => openPost(button.dataset.post);
+  });
+
+  grid.querySelectorAll('[data-profile-repost]').forEach(button => {
+    button.onclick = async () => {
+      const postId = button.dataset.profileRepost;
+      button.disabled = true;
+
+      try {
+        const result = await api(
+          '/api/posts/' + encodeURIComponent(postId) + '/repost',
+          { method: 'POST' }
+        );
+
+        alert(
+          result.reposted === false
+            ? 'Repost bekor qilindi!'
+            : 'Post repost qilindi!'
+        );
+
+        await renderProfile();
+
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  });
 }
 
 // PROFIL TUGMALARI
@@ -1113,14 +1266,13 @@ function bindProfileEvents(own) {
 
   // POSTLARNI OCHISH
 
-  const postGrid = $('#postGrid');
+document.querySelectorAll('[data-profile-tab]').forEach(button => {
+  button.onclick = () => {
+    renderProfileGrid(button.dataset.profileTab);
+  };
+});
 
-  if (postGrid) {
-    postGrid.querySelectorAll('[data-post]').forEach(el => {
-      el.onclick = () => openPost(el.dataset.post);
-    });
-  }
-}
+renderProfileGrid('posts');
 
 // POSTNI OCHISH
 
