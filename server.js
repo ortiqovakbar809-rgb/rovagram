@@ -192,14 +192,12 @@ function getDeviceId(req) {
 }
 
 function checkDeviceAccount(req, res, user) {
-  const deviceId = String(
-    req.get('X-Device-ID') ||
-    req.body?.deviceId ||
-    ''
-  ).trim().slice(0, 100);
+  const deviceId = getDeviceId(req);
 
   if (!deviceId) {
-    res.status(400).json({ error: 'Qurilma ID topilmadi.' });
+    res.status(400).json({
+      error: 'Qurilma ID topilmadi.'
+    });
     return false;
   }
 
@@ -207,22 +205,36 @@ function checkDeviceAccount(req, res, user) {
 
   const accounts = db.deviceAccounts[deviceId] ||= [];
 
-  if (!accounts.includes(user.id)) {
-    const limit = user.verified === true ? 10 : 3;
+  // Takroriy IDlarni olib tashlash
+  const uniqueAccounts = [...new Set(accounts)];
 
-    if (accounts.length >= limit) {
-      return res.status(403).json({
-        error: `Maksimal ${limit} ta akkauntga ruxsat berilgan.`
-      }), false;
-    }
+  db.deviceAccounts[deviceId] = uniqueAccounts;
 
-    accounts.push(user.id);
-    save();
+  // Verified qiymatini tekshirish
+  const isVerified =
+    user.verified === true ||
+    user.verified === 1 ||
+    user.verified === 'true';
+
+  // Verified: 10 ta, oddiy: 3 ta
+  const limit = isVerified ? 10 : 3;
+
+  // Ushbu foydalanuvchi oldin qo‘shilganmi?
+  const alreadyAdded = uniqueAccounts.includes(user.id);
+
+  if (!alreadyAdded && uniqueAccounts.length >= limit) {
+    return res.status(403).json({
+      error: `Maksimal ${limit} ta akkauntga ruxsat berilgan.`
+    });
   }
 
+  if (!alreadyAdded) {
+    uniqueAccounts.push(user.id);
+  }
+
+  save();
   return true;
 }
-
 function adminAuth(req, res, next) {
   const token = String(req.headers.authorization || '')
     .replace(/^Bearer\s+/i, '');
