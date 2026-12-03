@@ -1274,6 +1274,8 @@ document.querySelectorAll('[data-profile-tab]').forEach(button => {
 
 renderProfileGrid('posts');
 
+} // bindProfileEvents funksiyasi shu yerda yopiladi
+
 // POSTNI OCHISH
 
 async function openPost(postId) {
