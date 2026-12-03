@@ -951,17 +951,35 @@ async function loadFeed() {
       '<div class="empty panel">Postlar yo‘q. Post joylang!</div>';
 
     f.querySelectorAll('[data-like]').forEach(b => {
-      b.onclick = async () => {
-        try {
-          await api('/api/posts/' + b.dataset.like + '/like', {
-            method:'POST'
-          });
+  b.onclick = async () => {
+    if (b.disabled) return;
 
-          loadFeed();
-        } catch (e) {
-          alert(e.message);
-        }
-      };
+    const postId = b.dataset.like;
+    const post = feedCache.find(p => String(p.id) === String(postId));
+
+    if (!post) return;
+
+    b.disabled = true;
+
+    try {
+      await api('/api/posts/' + encodeURIComponent(postId) + '/like', {
+        method: 'POST'
+      });
+
+      // Faqat layk sonini yangilash
+      const updated = await api('/api/posts/' + encodeURIComponent(postId));
+
+      post.likes = updated.likes || [];
+
+      b.innerHTML = `♥ ${post.likes.length}`;
+
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      b.disabled = false;
+    }
+  };
+});
     });
 
     f.querySelectorAll('[data-comment]').forEach(b => {
@@ -1713,27 +1731,26 @@ function setupReelButtons(box) {
   };
 });
 
-  box.querySelectorAll('[data-reel-like]').forEach(btn => {
-    btn.onclick = async () => {
-      const id = btn.dataset.reelLike;
+ box.querySelectorAll('[data-reel-like]').forEach(btn => {
+  btn.onclick = async () => {
+    const id = btn.dataset.reelLike;
 
-      btn.disabled = true;
+    btn.disabled = true;
 
-      try {
-        await api('/api/posts/' + id + '/like', {
-          method: 'POST'
-        });
+    try {
+      await api('/api/posts/' + id + '/like', {
+        method: 'POST'
+      });
 
-        await loadReels();
+      await loadReels();
 
-      } catch (e) {
-        alert(e.message);
-      } finally {
-        btn.disabled = false;
-      }
-    };
-  });
-
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+});
   box.querySelectorAll('[data-reel-comment]').forEach(btn => {
     btn.onclick = () => {
       commentPost(btn.dataset.reelComment);
