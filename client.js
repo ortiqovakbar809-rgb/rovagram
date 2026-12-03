@@ -165,11 +165,18 @@ function showAuth(selectedMode = 'login') {
       const r = await fetch('/api/' + mode, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          username: f.get('username'),
-          password: f.get('password')
-        })
-      });
+      let deviceId = localStorage.getItem('rovagramDeviceId');
+
+if (!deviceId) {
+  deviceId = crypto.randomUUID();
+  localStorage.setItem('rovagramDeviceId', deviceId);
+}
+
+body: JSON.stringify({
+  username: form.get('username'),
+  password: form.get('password'),
+  deviceId
+})
 
       const d = await r.json();
 
