@@ -192,7 +192,11 @@ function getDeviceId(req) {
 }
 
 function checkDeviceAccount(req, res, user) {
-  const deviceId = getDeviceId(req);
+  const deviceId = String(
+    req.get('X-Device-ID') ||
+    req.body?.deviceId ||
+    ''
+  ).trim().slice(0, 100);
 
   if (!deviceId) {
     res.status(400).json({ error: 'Qurilma ID topilmadi.' });
@@ -200,16 +204,16 @@ function checkDeviceAccount(req, res, user) {
   }
 
   db.deviceAccounts ||= {};
+
   const accounts = db.deviceAccounts[deviceId] ||= [];
 
   if (!accounts.includes(user.id)) {
-    const limit = user.verified ? 10 : 3;
+    const limit = user.verified === true ? 10 : 3;
 
     if (accounts.length >= limit) {
-      res.status(403).json({
+      return res.status(403).json({
         error: `Maksimal ${limit} ta akkauntga ruxsat berilgan.`
-      });
-      return false;
+      }), false;
     }
 
     accounts.push(user.id);
